@@ -19,7 +19,7 @@ static float myrand() { return (float) rand() / RAND_MAX; }
 #define LEAF_SETUP()                     \
     LEAF leaf;                           \
     char leafMemory[TEST_SIZE];              \
-    LEAF_init(&leaf, 44100.f, leafMemory, TEST_SIZE, &myrand)
+    LEAF_init(&leaf, 44100.f, leafMemory, TEST_SIZE)
 
 /*==============================================================================
    tEnvelopeFollower
