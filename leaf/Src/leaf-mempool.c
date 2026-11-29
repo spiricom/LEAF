@@ -60,6 +60,7 @@
 static inline size_t mpool_align(size_t size);
 static inline mpool_node_t* create_node(char* block_location, mpool_node_t* next, mpool_node_t* prev, size_t size, size_t header_size);
 static inline void delink_node(mpool_node_t* node);
+static inline void replace_node(mpool_node_t* old_node, mpool_node_t* new_node, tMempool* pool);
 
 /**
  * create memory pool
@@ -175,22 +176,8 @@ char* mpool_alloc(size_t asize, tMempool* pool)
 
 
 
-    // Remove the allocated node from the free list
-    delink_node(node_to_alloc);
-
     pool->usize += pool->leaf->header_size + node_to_alloc->size;
-    // Update the head if we are allocating the first node of the free list
-    // The head will be NULL if there is no space left
-    if (pool->head == node_to_alloc)
-    {
-        pool->head = new_node;
-    } else {
-        mpool_node_t* endnode = pool->head;
-        while(endnode->next != NULL){
-            endnode = endnode->next;
-        }
-        endnode->next = new_node;
-    }
+    replace_node(node_to_alloc, new_node, pool);
 
 
 
@@ -289,16 +276,7 @@ char* mpool_calloc(size_t asize, tMempool* pool)
         new_node = node_to_alloc->next;
     }
 
-    // Update the head if we are allocating the first node of the free list
-    // The head will be NULL if there is no space left
-    if (pool->head == node_to_alloc)
-    {
-        pool->head = new_node;
-    }
-
-    // Remove the allocated node from the free list
-    delink_node(node_to_alloc);
-
+    replace_node(node_to_alloc, new_node, pool);
     pool->usize += pool->leaf->header_size + node_to_alloc->size;
     // Format the new pool
     for (int i = 0; i < node_to_alloc->size; i++) node_to_alloc->pool[i] = 0;
@@ -465,6 +443,23 @@ static inline void delink_node(mpool_node_t* node)
     node->prev = NULL;
 }
 
+static inline void replace_node(mpool_node_t* old_node, mpool_node_t* new_node, tMempool* pool)
+{
+    if (old_node->prev != NULL)
+        old_node->prev->next = new_node;
+    else
+        pool->head = new_node;
+
+    if (new_node != NULL)
+        new_node->prev = old_node->prev;
+
+    if (old_node->next != NULL && old_node->next != new_node)
+        old_node->next->prev = new_node;
+
+    old_node->next = NULL;
+    old_node->prev = NULL;
+}
+
 
 void tMempool_free(tMempool** const mp)
 {
@@ -485,4 +480,3 @@ void    tMempool_initToPool     (tMempool** const mp, char* memory, size_t size,
 
     mpool_create (memory, size, m);
 }
-
