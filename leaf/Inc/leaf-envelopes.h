@@ -473,6 +473,111 @@ void    tExpSmooth_setDest      (tExpSmooth* const, float dest);
 
     // ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
 
+    // ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
+
+    /*!
+     @defgroup tADSRE tADSRE
+     @ingroup envelopes
+     @brief
+     @{
+
+     @fn void    tADSRE_init(tADSRE* const, float attack, float decay, float sustain, float release, float* expBuffer, int bufferSize, LEAF* const leaf)
+     @brief Initialize a tADSRE to the default mempool of a LEAF instance.
+     @param adsr A pointer to the tADSRE to initialize.
+     @param leaf A pointer to the leaf instance.
+
+     @fn void    tADSRE_init                 (tMempool** const)
+     @brief Initialize a tADSRE to a specified mempool.
+     @param adsr A pointer to the tADSRE to initialize.
+     @param mempool A pointer to the tMempool to use.
+
+     @fn void    tADSRE_free(tADSRE** const)
+     @brief Free a tADSRE from its mempool.
+     @param adsr A pointer to the tADSRE to free.
+
+     @fn float   tADSRE_tick          (tADSRE* const)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn float   tADSRE_tickNoInterp  (tADSRE* const adsrenv)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_setAttack     (tADSRE* const, tADSRE** const, float attack, float decay, float sustain, float release, float* expBuffer, int bufferSize, float attack)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_setDecay      (tADSRE* const, float decay)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_setSustain    (tADSRE* const, float sustain)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_setRelease    (tADSRE* const, float release)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_setLeakFactor (tADSRE* const, float leakFactor)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_on            (tADSRE* const, float velocity)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @fn void    tADSRE_off           (tADSRE* const)
+     @brief
+     @param adsr A pointer to the relevant tADSRE.
+
+     @} */
+
+    typedef struct tADSRE
+    {
+
+        tMempool* mempool;
+
+        float sampleRate;
+
+        float next;
+        float sustainWithLeak;
+        float attackShape, decayShape;
+        float attack, decay, release;
+        float attackInc, decayInc, releaseInc, rampInc;
+        float attackShapeDivider;
+        float decayShapeDivider;
+        uint32_t whichStage;
+        float sampleRateInMs;
+        float sustain, gain, rampPeak, releasePeak;
+
+        float attackPhase, decayPhase, releasePhase, rampPhase;
+
+        float baseLeakFactor, leakFactor;
+
+        float invSampleRate;
+    } tADSRE;
+
+    void    tADSRE_create               (tMempool** const mempool, tADSRE** const);
+    void    tADSRE_init                 (LEAF* const leaf, tADSRE* const, float attack, float decay, float sustain, float release, float attackShape, float decayShape);
+    void    tADSRE_free          (tADSRE** const);
+    void tADSRE_set(tADSRE* const, float attack, float decay, float sustain, float release, float attackShape, float decayShape, LEAF* const leaf);
+
+    float   tADSRE_tick          (tADSRE* const);
+    void    tADSRE_setAttack     (tADSRE* const, float attack);
+    void    tADSRE_setDecay      (tADSRE* const, float decay);
+    void    tADSRE_setSustain    (tADSRE* const, float sustain);
+    void    tADSRE_setRelease    (tADSRE* const, float release);
+    void tADSRE_setAttackShape (tADSRE* const adsr, float attackShape);
+    void tADSRE_setDecayShape (tADSRE* const adsr, float decayShape);
+    void    tADSRE_setShape   (tADSRE* const, float shape);
+    void    tADSRE_setLeakFactor (tADSRE* const, float leakFactor);
+    void    tADSRE_on            (tADSRE* const, float velocity);
+    void    tADSRE_off           (tADSRE* const);
+    void 	tADSRE_clear		 (tADSRE* const adsrenv);
+    void    tADSRE_setSampleRate (tADSRE* const, float sr);
+
+
     /*!
      @defgroup tadsrs tADSRS
      @ingroup envelopes

@@ -619,6 +619,9 @@ void tAD_setSampleRate (tAD* const ad, float sr)
 #endif // LEAF_INCLUDE_ADSR_TABLES
 
 
+
+
+
 /* ADSR 3*/
 //This one doesn't use any lookup table - by Nigel Redmon from his blog. Thanks, Nigel!
 //-JS
@@ -1208,6 +1211,366 @@ void tADSRT_setSampleRate (tADSRT* const adsr, float sr)
     adsr->sampleRate = sr;
     adsr->invSampleRate = 1.0f / sr;
     adsr->bufferSizeDividedBySampleRateInMs = adsr->buff_size / (adsr->sampleRate * 0.001f);
+    adsr->attackInc = adsr->bufferSizeDividedBySampleRateInMs / adsr->attack;
+    adsr->decayInc = adsr->bufferSizeDividedBySampleRateInMs / adsr->decay;
+    adsr->releaseInc = adsr->bufferSizeDividedBySampleRateInMs / adsr->release;
+    adsr->rampInc = adsr->bufferSizeDividedBySampleRateInMs / 8.0f;
+    adsr->leakFactor = powf(adsr->baseLeakFactor, 44100.0f * adsr->invSampleRate);
+}
+
+
+
+
+
+
+
+
+/* ADSR 5 */ // new version with variable shape, based on this some discussion on stackexchange that led me to make this:  https://www.desmos.com/calculator/t5v1vta4c6
+
+void tADSRE_create(tMempool** const mp, tADSRE** const adsrenv)
+{
+    ALLOC_FROM_POOL(tADSRE, adsrenv, mp);
+}
+
+
+void tADSRE_init(LEAF* const leaf, tADSRE* const adsr, float attack, float decay, float sustain, float release, float attackShape, float decayShape)
+{
+    adsr->sampleRate = leaf->sampleRate;
+
+    adsr->sampleRateInMs = (adsr->sampleRate * 0.001f);
+
+    if (attack < 0.0f)
+        attack = 0.0f;
+
+    if (decay < 0.0f)
+        decay = 0.0f;
+
+    if (sustain > 1.0f)
+        sustain = 1.0f;
+    if (sustain < 0.0f)
+        sustain = 0.0f;
+
+    if (release < 0.0f)
+        release = 0.0f;
+
+    if (attackShape < -1.0f)
+        attackShape = -1.0f;
+    if (attackShape > 1.0f)
+        attackShape = 1.0f;
+
+    if (decayShape < -1.0f)
+        decayShape = -1.0f;
+    if (decayShape > 1.0f)
+        decayShape = 1.0f;
+
+    adsr->next = 0.0f;
+
+    adsr->whichStage = env_idle;
+
+    adsr->sustain = sustain;
+
+    adsr->attack = attack;
+    adsr->decay = decay;
+    adsr->release = release;
+    adsr->attackShape = attackShape;
+    adsr->decayShape = decayShape;
+    adsr->attackInc = adsr->bufferSizeDividedBySampleRateInMs / attack;
+    adsr->decayInc = adsr->bufferSizeDividedBySampleRateInMs / decay;
+    adsr->releaseInc = adsr->bufferSizeDividedBySampleRateInMs / release;
+    adsr->rampInc = adsr->bufferSizeDividedBySampleRateInMs / 8.0f;
+
+    adsr->baseLeakFactor = 1.0f;
+    adsr->leakFactor = 1.0f;
+    adsr->invSampleRate = leaf->invSampleRate;
+
+
+}
+
+void tADSRE_free (tADSRE** const adsrenv)
+{
+    tADSRE *adsr = *adsrenv;
+    mpool_free((char *) adsr, adsr->mempool);
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32)))  tADSRE_setAttack(tADSRE* const adsrenv, float attack)
+#else
+
+void tADSRE_setAttack (tADSRE* const adsr, float attack)
+#endif
+{
+    if (attack < 0.0f) {
+        attack = 0.01f;
+    }
+    adsr->attack = attack;
+    adsr->attackInc = adsr->sampleRateInMs / attack;
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32)))  tADSRE_setDecay(tADSRE* const adsrenv, float decay)
+#else
+
+void tADSRE_setDecay (tADSRE* const adsr, float decay)
+#endif
+{
+    if (decay < 0.0f) {
+        decay = 0.01f;
+    }
+    adsr->decay = decay;
+    adsr->decayInc = adsr->sampleRateInMs / decay;
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_setSustain(tADSRE* const adsrenv, float sustain)
+#else
+
+void tADSRE_setSustain (tADSRE* const adsr, float sustain)
+#endif
+{
+    if (sustain > 1.0f) adsr->sustain = 1.0f;
+    else if (sustain < 0.0f) adsr->sustain = 0.0f;
+    else adsr->sustain = sustain;
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_setRelease(tADSRE* const adsrenv, float release)
+#else
+
+void tADSRE_setRelease (tADSRE* const adsr, float release)
+#endif
+{
+
+    if (release < 0.0f) {
+        release = 0.01f;
+    }
+    adsr->release = release;
+    adsr->releaseInc = adsr->sampleRateInMs / release;
+}
+
+// 0.999999 is slow leak, 0.9 is fast leak
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_set(tADSRE* const adsr, float attack, float decay, float sustain,
+                  float release, float *expBuffer, int bufferSize, LEAF *const leaf)
+#else
+void tADSRE_set(tADSRE* const adsr, float attack, float decay, float sustain,
+                  float release, float attackShape, float decayShape, LEAF *const leaf)
+#endif
+{
+
+
+    adsr->sampleRate = leaf->sampleRate;
+    adsr->sampleRateInMs = (adsr->sampleRate * 0.001f);
+
+    if (attack < 0.0f)
+        attack = 0.0f;
+
+    if (decay < 0.0f)
+        decay = 0.0f;
+
+    if (sustain > 1.0f)
+        sustain = 1.0f;
+    if (sustain < 0.0f)
+        sustain = 0.0f;
+
+    if (release < 0.0f)
+        release = 0.0f;
+
+    if (attackShape < -1.0f)
+        attackShape = -1.0f;
+    if (attackShape > 1.0f)
+        attackShape = 1.0f;
+
+    if (decayShape < -1.0f)
+        decayShape = -1.0f;
+    if (decayShape > 1.0f)
+        decayShape = 1.0f;
+
+    adsr->next = 0.0f;
+
+    adsr->whichStage = env_idle;
+
+    adsr->sustain = sustain;
+
+    adsr->attack = attack;
+    adsr->decay = decay;
+    adsr->release = release;
+    tADSRE_setAttackShape(adsr, attackShape);
+    tADSRE_setDecayShape(adsr, decayShape);
+    adsr->attackInc = adsr->sampleRateInMs / attack;
+    adsr->decayInc = adsr->sampleRateInMs / decay;
+    adsr->releaseInc = adsr->sampleRateInMs / release;
+    adsr->rampInc = adsr->sampleRateInMs / 8.0f;
+
+    adsr->baseLeakFactor = 1.0f;
+    adsr->leakFactor = 1.0f;
+    adsr->invSampleRate = leaf->invSampleRate;
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_setLeakFactor(tADSRE* const adsr, float leakFactor)
+#else
+void tADSRE_setLeakFactor (tADSRE* const adsr, float leakFactor)
+#endif
+{
+    adsr->baseLeakFactor = leakFactor;
+    adsr->leakFactor = powf(leakFactor, 44100.0f * adsr->invSampleRate);;
+}
+
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_setAttackShape(tADSRE* const adsr, float attackShape)
+#else
+void tADSRE_setAttackShape (tADSRE* const adsr, float attackShape)
+#endif
+{
+    adsr->attackShape = attackShape;
+    adsr->attackShapeDivider = 1.0f / (powf(2.0f, 16.0f*attackShape) - 1.0f);
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_setDecayShape(tADSRE* const adsr, float decayShape)
+#else
+void tADSRE_setDecayShape (tADSRE* const adsr, float decayShape)
+#endif
+{
+    adsr->decayShape = decayShape;
+    adsr->decayShapeDivider = 1.0f / (powf(2.0f, 16.0f * decayShape) - 1.0f);
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_on(tADSRE* const adsrenv, float velocity)
+#else
+
+void tADSRE_on (tADSRE* const adsr, float velocity)
+#endif
+{
+    if (adsr->whichStage != env_idle) // In case ADSR retriggered while it is still happening.
+    {
+        adsr->rampPhase = 0;
+        adsr->whichStage = env_ramp;
+        adsr->rampPeak = adsr->next;
+    } else // Normal start.
+    {
+        adsr->whichStage = env_attack;
+    }
+
+    adsr->attackPhase = 0;
+    adsr->decayPhase = 0;
+    adsr->releasePhase = 0;
+    adsr->gain = velocity;
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_off(tADSRE* const adsrenv)
+#else
+
+void tADSRE_off (tADSRE* const adsr)
+#endif
+{
+    if (adsr->whichStage == env_idle) {
+        return;
+    } else {
+        adsr->whichStage = env_release;
+        adsr->releasePeak = adsr->next;
+    }
+}
+
+#ifdef ITCMRAM
+void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tADSRE_clear(tADSRE* const adsrenv)
+#else
+
+void tADSRE_clear (tADSRE* const adsr)
+#endif
+{
+    adsr->whichStage = env_idle;
+    adsr->next = 0.0f;
+}
+
+#ifdef ITCMRAM
+float  __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32)))   tADSRE_tick(tADSRE* const adsr)
+#else
+
+float tADSRE_tick (tADSRE* const adsr)
+#endif
+{
+    switch (adsr->whichStage) {
+        case env_ramp:
+            if (adsr->rampPhase > 1.0f) {
+                adsr->whichStage = env_attack;
+                adsr->next = 0.0f;
+            } else {
+
+                adsr->next =
+                        adsr->rampPeak * adsr->rampPhase;
+            }
+
+            adsr->rampPhase += adsr->rampInc;
+            break;
+
+
+        case env_attack:
+
+            // If attack done, time to turn around.
+            if (adsr->attackPhase > 1.0f) {
+                adsr->whichStage = env_decay;
+                adsr->next = adsr->gain;
+            } else {
+                adsr->next = (powf(2.0f, 16.0f * adsr->attackPhase * adsr->attackShape) - 1.0f) * adsr->attackShapeDivider;
+            }
+
+            // Increment ADSR attack.
+            adsr->attackPhase += adsr->attackInc;
+            break;
+
+        case env_decay:
+
+            // If decay done, sustain.
+            if (adsr->decayPhase > 1.0f) {
+                adsr->whichStage = env_sustain;
+                adsr->next = adsr->gain * adsr->sustain;
+                adsr->sustainWithLeak = 1.0f;
+            } else {
+
+                adsr->next = 1.0f - (( (powf(2.0f, 16.0f * adsr->decayPhase * adsr->decayShape)* adsr->decayShapeDivider) * (1.0f - adsr->sustain)) *
+                             adsr->leakFactor); //not sure if leak is in right place
+            }
+
+            // Increment ADSR decay.
+            adsr->decayPhase += adsr->decayInc;
+            break;
+
+        case env_sustain:
+            adsr->sustainWithLeak *= adsr->leakFactor;
+            adsr->next = adsr->sustain * adsr->sustainWithLeak;
+            break;
+
+        case env_release:
+            // If release done, finish.
+            if (adsr->releasePhase > 1.0f) {
+                adsr->whichStage = env_idle;
+                adsr->next = 0.0f;
+            } else {
+
+                adsr->next = adsr->releasePeak * (1.0f -  (powf(2.0f, 16.0f * adsr->releasePhase * adsr->decayShape) * adsr->decayShapeDivider));
+            }
+
+            // Increment envelope release;
+            adsr->releasePhase += adsr->releaseInc;
+            break;
+    }
+    return adsr->next * adsr->gain;
+}
+
+#ifdef ITCMRAM
+void  __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32)))  tADSRE_setSampleRate(tADSRE* const adsrenv, float sr)
+#else
+
+void tADSRE_setSampleRate (tADSRE* const adsr, float sr)
+#endif
+{
+    adsr->sampleRate = sr;
+    adsr->invSampleRate = 1.0f / sr;
+    adsr->sampleRateInMs = (adsr->sampleRate * 0.001f);
     adsr->attackInc = adsr->bufferSizeDividedBySampleRateInMs / adsr->attack;
     adsr->decayInc = adsr->bufferSizeDividedBySampleRateInMs / adsr->decay;
     adsr->releaseInc = adsr->bufferSizeDividedBySampleRateInMs / adsr->release;
