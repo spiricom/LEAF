@@ -108,8 +108,10 @@ extern "C" {
 #define log10f_fast(x)  (log2f_approx(x)*0.3010299956639812f)
 #define twelfthRootOf2    1.0594630943592952646f
 
+/*
 #define bit_cast(T, ...) \
     (*(typeof(T)*) memcpy(&(T){0}, &(typeof(__VA_ARGS__)) {(__VA_ARGS__)}, sizeof(T)))
+*/
 
 #ifdef ITCMRAM
 float __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) LEAF_clip(float min, float val, float max)
@@ -447,6 +449,7 @@ static inline float fastPowfAlt(float a, float b) {
 
 //from this: https://gist.github.com/jrade/293a73f89dfef51da6522428c857802d
 //untested - also should represent a and b as constants that leaf knows outside of the function.
+/*
 static inline float fastPowerOfTwo(float x)
 {
     float a = (1 << 23);
@@ -454,6 +457,7 @@ static inline float fastPowerOfTwo(float x)
     x = a * x + b;
     return bit_cast(float,((uint32_t)(x)));
 }
+*/
 
 static inline double fastPow(double a, double b) {
     union {

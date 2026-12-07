@@ -1638,7 +1638,7 @@ float tADSRE_tickFast (tADSRE* const adsr)
 }
 
 
-
+/*
 #ifdef ITCMRAM
 float  __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32)))   tADSRE_tickFast2(tADSRE* const adsr)
 #else
@@ -1714,10 +1714,11 @@ float tADSRE_tickFast2 (tADSRE* const adsr)
     return adsr->next * adsr->gain;
 }
 
-
+*/
 #ifdef ITCMRAM
 void  __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32)))  tADSRE_setSampleRate(tADSRE* const adsrenv, float sr)
 #else
+
 
 void tADSRE_setSampleRate (tADSRE* const adsr, float sr)
 #endif
