@@ -564,6 +564,8 @@ void    tExpSmooth_setDest      (tExpSmooth* const, float dest);
     void tADSRE_set(tADSRE* const, float attack, float decay, float sustain, float release, float attackShape, float decayShape, LEAF* const leaf);
 
     float   tADSRE_tick          (tADSRE* const);
+    float   tADSRE_tickFast          (tADSRE* const);
+
     void    tADSRE_setAttack     (tADSRE* const, float attack);
     void    tADSRE_setDecay      (tADSRE* const, float decay);
     void    tADSRE_setSustain    (tADSRE* const, float sustain);
