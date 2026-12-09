@@ -128,8 +128,19 @@ void    tLookupTable_init                 (LEAF* const leaf, tLookupTable* const
     extern const float_value_delta step_dd_table[];
     extern const  float             slope_dd_table[];
     
-
-    float LEAF_interpolateTableLookupFunction (float input, tLookupTable* theTable);
+    static inline float LEAF_interpolateTableLookupFunction (float input, tLookupTable* theTable)
+    {
+    	float tableSizeMinusOne = theTable->tableSize - 1.0f;
+    	input *= tableSizeMinusOne;
+    	int inputInt = (int)input;
+    	float inputFloat = input - (float)inputInt;
+    	int nextPos = inputInt + 1;
+    	if (nextPos > tableSizeMinusOne)
+    	{
+    		nextPos = tableSizeMinusOne;
+    	}
+    	return (theTable->table[inputInt] * (1.0f - inputFloat)) + (theTable->table[nextPos] * inputFloat);
+    }
 
 
 

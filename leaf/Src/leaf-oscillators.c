@@ -4040,6 +4040,65 @@ void    tSineTriLFO_setPhase (tSineTriLFO* const c, float phase)
   }
 
 
+  /////////////////
+
+
+  void tNonlinearShaperOscillator_create(tMempool** const mp, tNonlinearShaperOscillator** const cy)
+  {
+      ALLOC_FROM_POOL(tNonlinearShaperOscillator, cy, mp);
+  }
+
+  void tNonlinearShaperOscillator_init(LEAF* const leaf, tNonlinearShaperOscillator* const c, uint32_t const oversamplingRatio, tLookupTable* shaperTable)
+  {
+
+      c->oversamplingRatio = oversamplingRatio;
+      c->mempool = leaf->mempool;
+
+      c->freq = 220.0f;
+
+      float oversampledSamplingRate = (leaf->sampleRate * c->oversamplingRatio);
+
+
+      tCycle_init(leaf, &c->scanSine);
+      tCycle_setFreq(&c->scanSine, c->freq);
+      c->distortionIndex = 1.0f;
+      c->output = 0.0f;
+      c->shaperTable = shaperTable;
+
+  }
+
+  float   tNonlinearShaperOscillator_tick        (tNonlinearShaperOscillator* const c)
+  {
+      c->output = LEAF_interpolateTableLookupFunction(((tCycle_tick(&c->scanSine) * c->distortionIndex) * 0.5f) + 0.5f, c->shaperTable);
+      return c->output;
+  }
+
+  void   tNonlinearShaperOscillator_setFreq        (tNonlinearShaperOscillator* const c, float const freq)
+  {
+      c->freq  = freq;
+      tCycle_setFreq(&c->scanSine, freq);
+  }
+
+  void   tNonlinearShaperOscillator_setDistortionIndex        (tNonlinearShaperOscillator* const c, float const amount)
+  {
+      c->distortionIndex = amount;
+  }
+
+  void   tNonlinearShaperOscillator_setSampleRate        (tNonlinearShaperOscillator* const c, uint32_t sampleRate)
+  {
+      tCycle_setSampleRate(&c->scanSine, sampleRate);
+  }
+
+
+  void tNonlinearShaperOscillator_free(tNonlinearShaperOscillator** osc)
+  {
+	  tNonlinearShaperOscillator* c = *osc;
+      mpool_free((char*)c, c->mempool);
+  }
+
+//////////////////
+
+
 void tPlutaQuadOsc_create(tMempool** const mp, tPlutaQuadOsc** const cy)
 {
     ALLOC_FROM_POOL(tPlutaQuadOsc, cy, mp);

@@ -56,6 +56,7 @@ extern "C" {
         tLookupTable* decayExpBuffer;
         tLookupTable* filtFreqTable;
         tLookupTable* delayTimeTable;
+        tLookupTable* WCShaperTable;
 
 
 

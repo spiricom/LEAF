@@ -512,6 +512,53 @@ static inline float LEAF_chebyshevT(float in, int n){
     else return 2.0f * in * LEAF_chebyshevT(in, n-1) - LEAF_chebyshevT(in, n-2);
 }
 
+static inline void chebyFill(uint32_t tableSize, float* table, uint32_t numHarmonics, float* amps, uint32_t normalize, uint32_t zeroOffset, uint32_t centeredAtHalf)
+{
+	float invSize = 1.0f / (float)tableSize;
+	for (uint32_t i = 0; i < tableSize; i++)
+	{
+		float value = 0.0f;
+		for (uint32_t j = 0; j < numHarmonics; j++)
+		{
+			value += LEAF_chebyshevT((i * invSize), j) * amps[j];
+			if (zeroOffset) {
+				if(j%4==1)
+				{
+					value += amps[j];
+				}
+				if(j%4==3)
+				{
+					value += -1.0f * amps[j];
+				}
+			}
+
+		}
+		table[i] = value;
+	}
+	if (normalize)
+	{
+		float max = 0.0f;
+		for (uint32_t i = 0; i < tableSize; i++)
+		{
+			float absVal = fabs(table[i]);
+			if ( absVal > max)
+			{
+				max = absVal;
+			}
+
+		}
+
+		float invMax = 1.0f / max;
+
+		for (uint32_t i = 0; i < tableSize; i++)
+		{
+			table[i] *= 1.0f * invMax;
+
+		}
+	}
+}
+
+
 #if !(_WIN32 || _WIN64)
 static inline float LEAF_CompoundChebyshevT(float in, int n, float* amps){
     float T[n+1];

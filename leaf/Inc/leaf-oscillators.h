@@ -1846,6 +1846,36 @@ typedef struct tDampedOscillator
 	void 	tDampedOscillator_reset         (tDampedOscillator* const osc);
 
 
+
+	//////////////////////
+
+
+    typedef struct tNonlinearShaperOscillator
+    {
+        tMempool* mempool;
+        uint32_t oversamplingRatio;
+        tCycle scanSine;
+        float freq;
+        tLookupTable* shaperTable;
+        float distortionIndex;
+        float output;
+    } tNonlinearShaperOscillator;
+
+    // Memory handlers
+    void    tNonlinearShaperOscillator_create               (tMempool** const mempool, tNonlinearShaperOscillator** const);
+    void tNonlinearShaperOscillator_init(LEAF* const leaf, tNonlinearShaperOscillator* const c, uint32_t const oversamplingRatio, tLookupTable* shaperTable);
+    void    tNonlinearShaperOscillator_free          (tNonlinearShaperOscillator** const osc);
+
+    // Tick function and setters
+    float  tNonlinearShaperOscillator_tick          (tNonlinearShaperOscillator* const osc);
+    void   tNonlinearShaperOscillator_setFreq        (tNonlinearShaperOscillator* const c, float freq);
+    void   tNonlinearShaperOscillator_setOversamplingRatio (tNonlinearShaperOscillator* const c, uint32_t oversamplingRatio);
+    void   tNonlinearShaperOscillator_setDistortionIndex        (tNonlinearShaperOscillator* const c, float const amount);
+    void   tNonlinearShaperOscillator_setSampleRate        (tNonlinearShaperOscillator* const c, uint32_t sampleRate);
+
+
+    ////////////
+
     typedef struct tPlutaQuadOsc
     {
         tMempool* mempool;
