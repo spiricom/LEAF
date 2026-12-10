@@ -4069,7 +4069,8 @@ void    tSineTriLFO_setPhase (tSineTriLFO* const c, float phase)
 
   float   tNonlinearShaperOscillator_tick        (tNonlinearShaperOscillator* const c)
   {
-      c->output = LEAF_interpolateTableLookupFunction(((tCycle_tick(&c->scanSine) * c->distortionIndex) * 0.5f) + 0.5f, c->shaperTable);
+      float sineOut = tCycle_tick(&c->scanSine);
+      c->output = LEAF_interpolateTableLookupFunction(((sineOut * c->distortionIndex) * 0.5f) + 0.5f, c->shaperTable) + sineOut * (1.0f - c->distortionIndex);
       return c->output;
   }
 
