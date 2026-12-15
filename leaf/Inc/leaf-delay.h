@@ -714,6 +714,7 @@ struct tLinearDelay{
     float  tTapeDelay_getLastIn        (tTapeDelay* const);
     void tTapeDelay_setGain (tTapeDelay* const d, float gain);
     float tTapeDelay_getGain (tTapeDelay* const d);
+    void tTapeDelay_setSampleRate (tTapeDelay* const d, float sr);
 
     //==============================================================================
     

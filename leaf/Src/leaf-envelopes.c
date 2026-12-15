@@ -1726,10 +1726,10 @@ void tADSRE_setSampleRate (tADSRE* const adsr, float sr)
     adsr->sampleRate = sr;
     adsr->invSampleRate = 1.0f / sr;
     adsr->sampleRateInMs = (adsr->sampleRate * 0.001f);
-    adsr->attackInc = adsr->sampleRateInMs / adsr->attack;
-    adsr->decayInc = adsr->sampleRateInMs / adsr->decay;
-    adsr->releaseInc = adsr->sampleRateInMs / adsr->release;
-    adsr->rampInc = adsr->sampleRateInMs / 8.0f;
+    adsr->attackInc = 1.0f / (adsr->sampleRateInMs * adsr->attack);
+    adsr->decayInc = 1.0f / (adsr->sampleRateInMs * adsr->decay);
+    adsr->releaseInc = 1.0f / (adsr->sampleRateInMs * adsr->release);
+    adsr->rampInc = 1.0f / (adsr->sampleRateInMs * 8.0f);
     adsr->leakFactor = powf(adsr->baseLeakFactor, 44100.0f * adsr->invSampleRate);
 }
 
@@ -2096,7 +2096,11 @@ void tSlopeRamp_create(tMempool** const mp, tSlopeRamp** const sr)
 void tSlopeRamp_init(LEAF* const leaf, tSlopeRamp* const sr, float slope, float val)
 {
     sr->curr, sr->dest = val;
-    sr->slope = slope * 1000.f / leaf->sampleRate;
+    sr->userSlope = slope;
+    sr->sr = leaf->sampleRate;
+    sr->invSr = leaf->invSampleRate;
+    sr->slope = slope * 1000.f * leaf->invSampleRate;
+
 }
 
 void tSlopeRamp_free (tSlopeRamp** const sr)
@@ -2117,7 +2121,8 @@ void tSlopeRamp_setDest (tSlopeRamp* const sr, float dest)
 
 void tSlopeRamp_setSlope (tSlopeRamp* const sr, float slope)
 {
-    sr->slope = slope * 1000.f / sr->mempool->leaf->sampleRate;
+    sr->slope = slope * 1000.f * sr->invSr;
+    sr->userSlope = slope;
 }
 
 float tSlopeRamp_tick (tSlopeRamp* const sr)
@@ -2141,3 +2146,10 @@ float tSlopeRamp_tick (tSlopeRamp* const sr)
     return sr->curr;
 }
 
+
+void tSlopeRamp_setSampleRate (tSlopeRamp* const sr, float rate)
+{
+    sr->sr = rate;
+    sr->invSr = 1.f / rate;
+    sr->slope = sr->userSlope * 1000.f * sr->invSr;
+}
