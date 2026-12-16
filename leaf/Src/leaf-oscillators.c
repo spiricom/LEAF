@@ -583,6 +583,7 @@ void    tPBSineTriangle_setSampleRate (tPBSineTriangle* const c, float sr)
 
     c->invSampleRate = 1.0f/sr;
     c->invSampleRateTimesTwoTo32 = c->invSampleRate * TWO_TO_32;
+    tCycle_setSampleRate(&c->sine, sr);
     tPBSineTriangle_setFreq(c, c->freq);
 }
 //==============================================================================
