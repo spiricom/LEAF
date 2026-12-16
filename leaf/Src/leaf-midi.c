@@ -51,6 +51,21 @@ void tStack_init(LEAF* const leaf, tStack* const ns)
 
 }
 
+static uint16_t tStack_getSafeCapacity(tStack* const ns)
+{
+    if (ns->capacity == 0)
+        ns->capacity = 1;
+    else if (ns->capacity > STACK_SIZE)
+        ns->capacity = STACK_SIZE;
+
+    if (ns->size > ns->capacity)
+        tStack_clear(ns);
+    else if (ns->pos >= ns->size)
+        ns->pos = 0;
+
+    return ns->capacity;
+}
+
 void    tStack_free        (tStack** const stack)
 {
     tStack* ns = *stack;
@@ -61,7 +76,8 @@ void    tStack_free        (tStack** const stack)
 // If stack contains note, returns index. Else returns -1;
 int tStack_contains(tStack* const ns, uint16_t noteVal)
 {
-    for (int i = 0; i < ns->size; i++)
+    tStack_getSafeCapacity(ns);
+    for (int i = 0; i < (int) ns->size; i++)
     {
         if (ns->data[i] == noteVal)    return i;
     }
@@ -70,16 +86,23 @@ int tStack_contains(tStack* const ns, uint16_t noteVal)
 
 void tStack_add(tStack* const ns, uint16_t noteVal)
 {
-    uint8_t j;
-
+    const int capacity = (int) tStack_getSafeCapacity(ns);
+    int size = (int) ns->size;
     int whereToInsert = 0;
+
+    if (size == capacity)
+    {
+        size--;
+        ns->data[size] = -1;
+    }
+
     if (ns->ordered)
     {
-        for (j = 0; j < ns->size; j++)
+        for (int j = 0; j < size; j++)
         {
             if (noteVal > ns->data[j])
             {
-                if ((noteVal < ns->data[j+1]) || (ns->data[j+1] == -1))
+                if (j + 1 == size || noteVal < ns->data[j + 1] || ns->data[j + 1] == -1)
                 {
                     whereToInsert = j+1;
                     break;
@@ -89,7 +112,7 @@ void tStack_add(tStack* const ns, uint16_t noteVal)
     }
 
     //first move notes that are already in the stack one position to the right
-    for (j = ns->size; j > whereToInsert; j--)
+    for (int j = size; j > whereToInsert; j--)
     {
         ns->data[j] = ns->data[(j - 1)];
     }
@@ -97,111 +120,56 @@ void tStack_add(tStack* const ns, uint16_t noteVal)
     //then, insert the new note into the front of the stack
     ns->data[whereToInsert] = noteVal;
 
-    ns->size++;
+    ns->size = (uint16_t) (size + 1);
 }
 
 int tStack_addIfNotAlreadyThere(tStack* const ns, uint16_t noteVal)
 {
-    uint8_t j;
-
-    int added = 0;
-
     if (tStack_contains(ns, noteVal) == -1)
     {
-        int whereToInsert = 0;
-        if (ns->ordered)
-        {
-            for (j = 0; j < ns->size; j++)
-            {
-                if (noteVal > ns->data[j])
-                {
-                    if ((noteVal < ns->data[j+1]) || (ns->data[j+1] == -1))
-                    {
-                        whereToInsert = j+1;
-                        break;
-                    }
-                }
-            }
-        }
-
-        //first move notes that are already in the stack one position to the right
-        for (j = ns->size; j > whereToInsert; j--)
-        {
-            ns->data[j] = ns->data[(j - 1)];
-        }
-
-        //then, insert the new note into the front of the stack
-        ns->data[whereToInsert] = noteVal;
-
-        ns->size++;
-
-        added = 1;
+        tStack_add(ns, noteVal);
+        return 1;
     }
 
-    return added;
+    return 0;
 }
 
 // Remove noteVal. return 1 if removed, 0 if not
 int tStack_remove(tStack* const ns, uint16_t noteVal)
 {
-    uint8_t k;
     int foundIndex = tStack_contains(ns, noteVal);
-    int removed = 0;
+    if (foundIndex < 0)
+        return 0;
 
-    if (foundIndex >= 0)
-    {
-        for (k = 0; k < (ns->size - foundIndex); k++)
-        {
-            if ((k+foundIndex) >= (ns->capacity - 1))
-            {
-                ns->data[k + foundIndex] = -1;
-            }
-            else
-            {
-                ns->data[k + foundIndex] = ns->data[k + foundIndex + 1];
-                if ((k + foundIndex) == (ns->size - 1))
-                {
-                    ns->data[k + foundIndex + 1] = -1;
-                }
-            }
+    for (int i = foundIndex; i + 1 < (int) ns->size; i++)
+        ns->data[i] = ns->data[i + 1];
 
-        }
-        // in case it got put on the stack multiple times
-        foundIndex--;
-        ns->size--;
-        removed = 1;
-    }
+    ns->size--;
+    ns->data[ns->size] = -1;
+    if (ns->pos >= ns->size)
+        ns->pos = 0;
 
-    return removed;
+    return 1;
 }
 
 // Doesn't change size of data types
 void tStack_setCapacity(tStack* const ns, uint16_t cap)
 {
-    if (cap <= 0)
-        ns->capacity = 1;
-    else if (cap <= STACK_SIZE)
-        ns->capacity = cap;
-    else
-        ns->capacity = STACK_SIZE;
+    tStack_getSafeCapacity(ns);
+    ns->capacity = cap == 0 ? 1 : (cap > STACK_SIZE ? STACK_SIZE : cap);
+    if (ns->size > ns->capacity)
+        ns->size = ns->capacity;
 
-    for (int i = cap; i < STACK_SIZE; i++)
-    {
-        if ((int)ns->data[i] != -1)
-        {
-            ns->data[i] = -1;
-            ns->size -= 1;
-        }
-    }
+    for (int i = (int) ns->size; i < STACK_SIZE; i++)
+        ns->data[i] = -1;
 
-    if (ns->pos >= cap)
-    {
+    if (ns->pos >= ns->size)
         ns->pos = 0;
-    }
 }
 
 int tStack_getSize(tStack* const ns)
 {
+    tStack_getSafeCapacity(ns);
     return ns->size;
 }
 
@@ -218,8 +186,9 @@ void tStack_clear(tStack* const ns)
 // Next item in order of addition to stack. Return 0-31 if there is a next item to move to. Returns -1 otherwise.
 int tStack_next(tStack* const ns)
 {
+    const int size = (int) tStack_getSize(ns);
     int step = 0;
-    if (ns->size != 0) // if there is at least one note in the stack
+    if (size != 0) // if there is at least one note in the stack
     {
         if (ns->pos > 0) // if you're not at the most recent note (first one), then go backward in the array (moving from earliest to latest)
         {
@@ -227,7 +196,7 @@ int tStack_next(tStack* const ns)
         }
         else
         {
-            ns->pos = (ns->size - 1); // if you are the most recent note, go back to the earliest note in the array
+            ns->pos = (uint16_t) (size - 1); // if you are the most recent note, go back to the earliest note in the array
         }
 
         step = ns->data[ns->pos];
@@ -241,12 +210,15 @@ int tStack_next(tStack* const ns)
 
 int tStack_get(tStack* const ns, int which)
 {
+    if (which < 0 || which >= (int) tStack_getSize(ns))
+        return -1;
+
     return ns->data[which];
 }
 
 int tStack_first(tStack* const ns)
 {
-    return ns->data[0];
+    return tStack_getSize(ns) > 0 ? ns->data[0] : -1;
 }
 
 
