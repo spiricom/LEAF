@@ -332,7 +332,32 @@ void    tWavefolder_setGain      (tWavefolder* const wf, float gain);
     void    tCrusher_setSamplingRatio (tCrusher* const, float ratio);
     
     //==============================================================================
-    
+
+typedef struct tTubeDistortion
+{
+
+    tMempool* mempool;
+    float lastSample;
+    float multistage;
+    float warmth;
+    float invWarmth;
+    float aura;
+    float wet;
+    float dry;
+    float gain;
+
+} tTubeDistortion;
+
+void    tTubeDistortion_create               (tMempool** const mempool, tTubeDistortion** const);
+void    tTubeDistortion_init                 (LEAF* const leaf, tTubeDistortion* const);
+void    tTubeDistortion_free             (tTubeDistortion** const);
+float  tTubeDistortion_tick             (tTubeDistortion* const, float input);
+void tTubeDistortion_setGain(tTubeDistortion* const c, float gain);
+void tTubeDistortion_setMultistage(tTubeDistortion* const c, float multistage);
+void tTubeDistortion_setWarmth(tTubeDistortion* const c, float warmth);
+void tTubeDistortion_setAura(tTubeDistortion* const c, float aura);
+void tTubeDistortion_setWet(tTubeDistortion* const c, float wet);
+
 #ifdef __cplusplus
 }
 #endif
