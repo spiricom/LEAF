@@ -2095,7 +2095,8 @@ void tSlopeRamp_create(tMempool** const mp, tSlopeRamp** const sr)
 // slope is (quantity) per ms
 void tSlopeRamp_init(LEAF* const leaf, tSlopeRamp* const sr, float slope, float val)
 {
-    sr->curr, sr->dest = val;
+    sr->curr = val;
+    sr->dest = val;
     sr->slope = slope * 1000.f / leaf->sampleRate;
 }
 
