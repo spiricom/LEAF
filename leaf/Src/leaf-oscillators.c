@@ -3881,12 +3881,13 @@ float   tTriLFO_tick(tTriLFO* const c)
     c->phase += c->inc;
 
     //bitmask fun
-    int32_t shiftedPhase = c->phase + 1073741824; // offset by 1/4" wave by adding 2^30 to get things in phase with the other LFO oscillators
-    uint32_t mask = shiftedPhase >> 31; //get the sign bit
-    shiftedPhase = shiftedPhase + mask; // add 1 if negative, zero if positive, to balance
-    shiftedPhase = shiftedPhase ^ mask; //invert the value to get absolute value of integer
-    float output = (((float)shiftedPhase * INV_TWO_TO_31) - 0.5f) * 2.0f; //scale it to -1.0f to 1.0f float
-    return output;
+    uint32_t shiftedPhase = c->phase + 1073741824; // offset by 1/4" wave by adding 2^30 to get things in phase with the other LFO oscillators
+    int32_t shiftedPhaseSigned = (int32_t)shiftedPhase; //cast to signed int
+    int32_t mask = shiftedPhaseSigned >> 31; //get the sign bit
+    shiftedPhaseSigned = shiftedPhaseSigned + mask; // add 1 if negative, zero if positive, to balance
+    shiftedPhaseSigned = shiftedPhaseSigned ^ mask; //invert the value to get absolute value of integer
+    c->output =((float)shiftedPhaseSigned * INV_TWO_TO_31) * 2.0f - 1.0f; //scale it to -1.0f to 1.0f float
+    return c->output;
 
 }
 
