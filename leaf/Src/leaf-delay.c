@@ -1129,6 +1129,10 @@ float tTapeDelay_getGain (tTapeDelay* const d)
     return d->gain;
 }
 
+void tTapeDelay_setSampleRate (tTapeDelay* const d, float sr)
+{
+    //TODO: implement this - probably it should change a factor that is used to scale the delay time
+}
 
 
 

@@ -791,3 +791,266 @@ void    tCrusher_setSamplingRatio (tCrusher* const c, float ratio)
     c->srr = ratio;
     tSampleReducer_setRatio(&c->sReducer, ratio);
 }
+
+
+//============================================================================================================
+// Tube Distortion - from AirWindows HardVacuum plugin. Thanks Chris for all your awesome plugins - you are a hero!
+//============================================================================================================
+
+
+void tTubeDistortion_create(tMempool** const mp, tTubeDistortion** const cr)
+{
+    ALLOC_FROM_POOL(tTubeDistortion, cr, mp);
+}
+
+void tTubeDistortion_init(LEAF* const leaf, tTubeDistortion* const c)
+{
+
+    c->gain = 1.0f;
+    c->lastSample = 0.0f;
+    c->multistage = 1.0f;
+    c->warmth = 0.63661977f;
+    c->invWarmth = 1.0f - c->warmth;
+    c->aura = 3.1415926f;
+    c->wet = 1.0f;
+
+}
+
+void tTubeDistortion_free (tTubeDistortion** const cr)
+{
+    tTubeDistortion* c = *cr;
+    mpool_free((char*)c, c->mempool);
+}
+
+float tTubeDistortion_tick (tTubeDistortion* const c, float input)
+{
+    float inputSample = input;
+	float drySample = inputSample;
+
+	float skew = (inputSample - c->lastSample);
+	c->lastSample = inputSample;
+	//skew will be direction/angle
+	float bridgerectifier = fabs(skew);
+	if (bridgerectifier > 3.1415926f) bridgerectifier = 3.1415926f;
+	//for skew we want it to go to zero effect again, so we use full range of the sine
+	bridgerectifier = sinf(bridgerectifier); // TODO: JS - should make this an approx or lookup for better performance
+	if (skew > 0.0f)
+	{
+	    skew = bridgerectifier*c->aura;
+	}
+	else
+	{
+		skew = -bridgerectifier*c->aura;
+	}
+	//skew is now sined and clamped and then re-amplified again
+	skew *= inputSample;
+	//cools off sparkliness and crossover distortion
+	skew *= 1.557079633f;
+	//crank up the gain on this so we can make it sing
+	//We're doing all this here so skew isn't incremented by each stage
+
+	float countdown = c->multistage;
+    float drive = 1.0f;
+	//begin the torture
+    float positive = 0.0f;
+    float negative = 0.0f;
+
+	while (countdown > 0.0f)
+		{
+			if (countdown > 1.0f) drive = 1.557079633f;
+			else drive = countdown * (1.0f+(0.557079633f*c->invWarmth));
+			//full crank stages followed by the proportional one
+			//whee. 1 at full warmth to 1.5570etc at no warmth
+			positive = drive - c->warmth;
+			negative = drive + c->warmth;
+			//set up things so we can do repeated iterations, assuming that
+			//wet is always going to be 0-1 as in the previous plug.
+			bridgerectifier = fabsf(inputSample);
+			bridgerectifier += skew;
+			//apply it here so we don't overload
+			if (bridgerectifier > 1.57079633f) bridgerectifier = 1.57079633f;
+			bridgerectifier = sinf(bridgerectifier);
+			//the distortion section.
+			bridgerectifier *= drive;
+			bridgerectifier += skew;
+			//again
+			if (bridgerectifier > 1.57079633f) bridgerectifier = 1.57079633f;
+			bridgerectifier = sinf(bridgerectifier);
+			if (inputSample > 0)
+				{
+				inputSample = (inputSample*(1-positive+skew))+(bridgerectifier*(positive+skew));
+				}
+			else
+				{
+				inputSample = (inputSample*(1-negative+skew))-(bridgerectifier*(negative+skew));
+				}
+			//blend according to positive and negative controls
+			countdown -= 1.0f;
+			//step down a notch and repeat.
+		}
+
+
+		inputSample *= c->gain;
+
+
+	if (c->wet !=1.0f) {
+		inputSample = (inputSample * c->wet) + (drySample * (1.0f-c->wet));
+	}
+
+	return inputSample;
+}
+
+void tTubeDistortion_setGain(tTubeDistortion* const c, float gain)
+{
+    c->gain = gain;
+}
+void tTubeDistortion_setMultistage(tTubeDistortion* const c, float multistage)
+{
+    if (multistage > 1.0f) multistage *= multistage;
+    c->multistage = multistage;
+}
+
+void tTubeDistortion_setWarmth(tTubeDistortion* const c, float warmth)
+{
+    c->invWarmth = 1.0f - warmth;
+    c->warmth *= 0.63661977f;
+}
+
+void tTubeDistortion_setAura(tTubeDistortion* const c, float aura)
+{
+    c->aura = aura * 3.1415926f;
+}
+
+void tTubeDistortion_setWet(tTubeDistortion* const c, float wet)
+{
+    c->wet = wet;
+    c->dry = 1.0f - wet;
+}
+
+
+
+//============================================================================================================
+// Tube Distortion2 - from AirWindows Tube2 plugin. Thanks Chris for all your awesome plugins - you are a hero!
+//============================================================================================================
+
+
+void tTubeDistortion2_create(tMempool** const mp, tTubeDistortion2** const cr)
+{
+    ALLOC_FROM_POOL(tTubeDistortion2, cr, mp);
+}
+
+void tTubeDistortion2_init(LEAF* const leaf, tTubeDistortion2* const c)
+{
+
+    c->inputPad = 1.0f;
+    c->previousSampleA = 0.0f;
+    c->previousSampleB = 0.0f;
+    c->previousSampleC = 0.0f;
+    c->wet = 1.0f;
+    c->dry = 0.0f;
+    c->outputGain = 1.0f;
+    c->overallScale = 0.00002268f;
+    c->overallScale *= leaf->sampleRate;
+
+}
+
+void tTubeDistortion2_free (tTubeDistortion2** const cr)
+{
+    tTubeDistortion2* c = *cr;
+    mpool_free((char*)c, c->mempool);
+}
+
+float tTubeDistortion2_tick (tTubeDistortion2* const c, float input)
+{
+    float inputSample = input;
+	float drySample = inputSample;
+		if (c->inputPad < 1.0f) inputSample *= c->inputPad;
+
+		if (c->overallScale > 1.9f) {
+			float stored = inputSample;
+			inputSample += c->previousSampleA;
+		    c->previousSampleA = stored;
+		    inputSample *= 0.5f;
+		} //for high sample rates on this plugin we are going to do a simple average
+
+		if (inputSample > 1.0f) inputSample = 1.0f;
+		if (inputSample < -1.0f) inputSample = -1.0f;
+
+		//flatten bottom, point top of sine waveshaper
+		inputSample *= c->invAsymPad;
+		float sharpen = -inputSample;
+		if (sharpen > 0.0f) sharpen = 1.0f+sqrtf(sharpen);
+		else sharpen = 1.0f-sqrtf(-sharpen);
+		inputSample -= inputSample*fabsf(inputSample)*sharpen*0.25f;
+		//this will take input from exactly -1.0 to 1.0 max
+		inputSample *= c->asymPad;
+		//and we are asym clipping more when Tube is cranked, to compensate
+
+		//original Tube algorithm: powerfactor widens the more linear region of the wave
+		float factor = inputSample;
+		for (int x = 0; x < c->powerFactor; x++) factor *= inputSample;
+		if ((c->powerFactor % 2 == 1) && (inputSample != 0.0f)) factor = (factor/inputSample)*fabsf(inputSample);
+		factor *= c->gainscaling;
+		inputSample -= factor;
+		inputSample *= c->outputscaling;
+
+		if (c->overallScale > 1.9f) {
+			float stored = inputSample;
+			inputSample += c->previousSampleB;
+		    c->previousSampleB = stored;
+		    inputSample *= 0.5f;
+		} //for high sample rates on this plugin we are going to do a simple average
+		//end original Tube. Now we have a boosted fat sound peaking at 0dB exactly
+
+		//hysteresis and spiky fuzz
+		double slew = c->previousSampleC - inputSample;
+		if (c->overallScale > 1.9f) {
+			float stored = inputSample;
+			inputSample += c->previousSampleC;
+		    c->previousSampleC = stored;
+		    inputSample *= 0.5f;
+		} else c->previousSampleC = inputSample; //for this, need previousSampleC always
+		if (slew > 0.0f) slew = 1.0f+(sqrt(slew)*0.5f);
+		else slew = 1.0f-(sqrt(-slew)*0.5f);
+		inputSample -= inputSample*fabsf(inputSample)*slew*c->gainscaling;
+		//reusing gainscaling that's part of another algorithm
+		if (inputSample > 0.52f) inputSample = 0.52f;
+		if (inputSample < -0.52f) inputSample = -0.52f;
+		inputSample *= 1.923076923076923f;
+		//end hysteresis and spiky fuzz section
+
+	return inputSample * c->outputGain;
+}
+
+void tTubeDistortion2_setOutputGain(tTubeDistortion2* const c, float gain)
+{
+    c->outputGain = gain;
+}
+
+void tTubeDistortion2_setInputGain(tTubeDistortion2* const c, float gain)
+{
+    c->inputPad = gain;
+}
+
+void tTubeDistortion2_setTube(tTubeDistortion2* const c, float tube)
+{
+    c->iterations = 1.0f - tube;
+	    c->powerFactor = (9.0f*c->iterations)+1;
+	    float powerfactor = (float)c->powerFactor;
+	    c->asymPad = powerfactor;
+        c->invAsymPad = 1.0f/c->asymPad;
+	    c->gainscaling = 1.0f/(powerfactor+1.0f);
+	    c->outputscaling = 1.0f + (1.0f/(powerfactor));
+}
+
+void tTubeDistortion2_setWet(tTubeDistortion2* const c, float wet)
+{
+    c->wet = wet;
+    c->dry = 1.0f - wet;
+}
+
+void tTubeDistortion2_setSampleRate(tTubeDistortion2* const c, float sr)
+{
+    c->overallScale = 0.00002268f;
+    c->overallScale *= sr;
+}

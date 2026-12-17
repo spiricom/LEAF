@@ -57,6 +57,8 @@ extern "C" {
         tLookupTable* filtFreqTable;
         tLookupTable* delayTimeTable;
         tLookupTable* WCShaperTable;
+        tLookupTable* WCShaperTableO;
+        tLookupTable* WCShaperTableE;
 
 
 

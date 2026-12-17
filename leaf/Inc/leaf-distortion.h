@@ -332,7 +332,66 @@ void    tWavefolder_setGain      (tWavefolder* const wf, float gain);
     void    tCrusher_setSamplingRatio (tCrusher* const, float ratio);
     
     //==============================================================================
-    
+
+typedef struct tTubeDistortion
+{
+
+    tMempool* mempool;
+    float lastSample;
+    float multistage;
+    float warmth;
+    float invWarmth;
+    float aura;
+    float wet;
+    float dry;
+    float gain;
+
+} tTubeDistortion;
+
+void    tTubeDistortion_create               (tMempool** const mempool, tTubeDistortion** const);
+void    tTubeDistortion_init                 (LEAF* const leaf, tTubeDistortion* const);
+void    tTubeDistortion_free             (tTubeDistortion** const);
+float  tTubeDistortion_tick             (tTubeDistortion* const, float input);
+void tTubeDistortion_setGain(tTubeDistortion* const c, float gain);
+void tTubeDistortion_setMultistage(tTubeDistortion* const c, float multistage);
+void tTubeDistortion_setWarmth(tTubeDistortion* const c, float warmth);
+void tTubeDistortion_setAura(tTubeDistortion* const c, float aura);
+void tTubeDistortion_setWet(tTubeDistortion* const c, float wet);
+
+
+//==============================================================================
+
+typedef struct tTubeDistortion2
+{
+
+    tMempool* mempool;
+    float overallScale;
+    float inputPad;
+    float iterations;
+    uint32_t powerFactor;
+    float asymPad;
+    float invAsymPad;
+    float gainscaling;
+    float outputscaling;
+    float previousSampleA;
+    float previousSampleB;
+    float previousSampleC;
+    float wet;
+    float dry;
+    float outputGain;
+
+} tTubeDistortion2;
+
+void    tTubeDistortion2_create               (tMempool** const mempool, tTubeDistortion2** const);
+void    tTubeDistortion2_init                 (LEAF* const leaf, tTubeDistortion2* const);
+void    tTubeDistortion2_free             (tTubeDistortion2** const);
+float  tTubeDistortion2_tick             (tTubeDistortion2* const, float input);
+void tTubeDistortion2_setOutputGain(tTubeDistortion2* const c, float gain);
+void tTubeDistortion2_setInputGain(tTubeDistortion2* const c, float gain);
+void tTubeDistortion2_setTube(tTubeDistortion2* const c, float tube);
+void tTubeDistortion2_setWet(tTubeDistortion2* const c, float wet);
+void tTubeDistortion2_setSampleRate(tTubeDistortion2* const c, float sr);
+
 #ifdef __cplusplus
 }
 #endif

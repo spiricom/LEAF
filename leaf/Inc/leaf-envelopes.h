@@ -937,9 +937,11 @@ void    tExpSmooth_setDest      (tExpSmooth* const, float dest);
     typedef struct tSlopeRamp
     {
         tMempool* mempool;
-
+        float sr;
+        float invSr;
         float curr;
         float dest;
+        float userSlope;
         float slope;
     } tSlopeRamp;
 
@@ -951,7 +953,7 @@ void    tExpSmooth_setDest      (tExpSmooth* const, float dest);
     void    tSlopeRamp_setVal        (tSlopeRamp* const sr, float val);
     void    tSlopeRamp_setDest        (tSlopeRamp* const sr, float dest);
     void    tSlopeRamp_setSlope       (tSlopeRamp* const sr, float slope);
-
+void tSlopeRamp_setSampleRate (tSlopeRamp* const sr, float rate);
 #ifdef __cplusplus
 }
 #endif

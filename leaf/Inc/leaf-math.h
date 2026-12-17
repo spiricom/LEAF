@@ -506,31 +506,42 @@ static inline void LEAF_crossfade(float fade, float* volumes) {
 }
 
 // dope af
-static inline float LEAF_chebyshevT(float in, int n){
+static inline float LEAF_chebyshevT(float in, uint32_t n){
     if (n == 0) return 1;
     else if (n == 1) return in;
     else return 2.0f * in * LEAF_chebyshevT(in, n-1) - LEAF_chebyshevT(in, n-2);
 }
 
+
 static inline void chebyFill(uint32_t tableSize, float* table, uint32_t numHarmonics, float* amps, uint32_t normalize, uint32_t zeroOffset, uint32_t centeredAtHalf)
 {
-	float invSize = 1.0f / (float)tableSize;
+	float invSize = (1.0f / (float)tableSize) * 2.0f;
+    //get the value when input is zero, so we can offset the table to be centered at zero if desired
+
+    float zeroValue = 0.0f;
+    for (uint32_t j = 0; j < numHarmonics; j++)
+    {
+        zeroValue += LEAF_chebyshevT(0.0f, j+1) * amps[j];
+    }
 	for (uint32_t i = 0; i < tableSize; i++)
 	{
 		float value = 0.0f;
 		for (uint32_t j = 0; j < numHarmonics; j++)
 		{
-			value += LEAF_chebyshevT((i * invSize), j) * amps[j];
+			//value += (LEAF_chebyshevT((((float)i * invSize) - 1.0f), j+1) * amps[j]) - (zeroOffset ? zeroValue : 0.0f);
+		    value += (LEAF_chebyshevT((((float)i * invSize) - 1.0f), j+1) * amps[j]);// - (zeroOffset ? zeroValue : 0.0f);
+
 			if (zeroOffset) {
-				if(j%4==1)
+				if((j)%4==1)
 				{
 					value += amps[j];
 				}
-				if(j%4==3)
+				if((j)%4==3)
 				{
 					value += -1.0f * amps[j];
 				}
 			}
+
 
 		}
 		table[i] = value;
@@ -552,7 +563,7 @@ static inline void chebyFill(uint32_t tableSize, float* table, uint32_t numHarmo
 
 		for (uint32_t i = 0; i < tableSize; i++)
 		{
-			table[i] *= 1.0f * invMax;
+			table[i] *= invMax;
 
 		}
 	}

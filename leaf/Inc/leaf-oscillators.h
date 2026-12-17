@@ -1774,8 +1774,9 @@ void __attribute__ ((section(".itcmram"))) __attribute__ ((aligned (32))) tMBSaw
     {
 
         tMempool* mempool;
-        int32_t phase;
-        int32_t inc;
+        uint32_t phase;
+        uint32_t inc;
+        float output;
         float freq;
         float invSampleRate;
         float invSampleRateTimesTwoTo32;
