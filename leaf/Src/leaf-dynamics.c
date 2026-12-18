@@ -261,6 +261,106 @@ void tCompressor_setSampleRate(tCompressor* const c, float sampleRate)
 {
     c->sampleRate = sampleRate;
 }
+
+
+/*Compressor Fast*/
+void tCompressorFast_create(tMempool** const mp, tCompressorFast** const comp)
+{
+    ALLOC_FROM_POOL(tCompressorFast, comp, mp);
+}
+
+void tCompressorFast_init(LEAF* const leaf, tCompressorFast* const c)
+{
+    c->sampleRate = leaf->sampleRate;
+    c->sampleRateMS = c->sampleRate / 1000.0f;
+    c->threshold_log2 = -1.0f; // Threshold in log2 units (dB / 6.0205999f)
+    c->slope = 0.66f;  //start with ratio of 3        // 1.0f - (1.0f / ratio)
+    c->makeup_gain = 1.0f;    // Linear makeup gain
+    float attack_sec = 20.0f; //in ms
+    float release_sec = 20.0f; //in ms
+    c->att_coeff = (1.0f - expf(-1.0f / (attack_sec * c->sampleRateMS))) ;      // 1.0f - expf(-1.0f / (attack_sec * sample_rate))
+    c->rel_coeff = (1.0f - expf(-1.0f / (release_sec * c->sampleRateMS))) ;     // 1.0f - expf(-1.0f / (release_sec * sample_rate))
+    c->env_log2 = -120.0f;       // Envelope state in log2 domain (init to -120.0f)
+}
+
+void tCompressorFast_free (tCompressorFast** const comp)
+{
+    tCompressorFast* c = *comp;
+    mpool_free((char*)c, c->mempool);
+}
+
+float tCompressorFast_tick(tCompressorFast* const c, float in)
+{
+    const float thresh = c->threshold_log2;
+    const float slope = c->slope;
+    const float att = c->att_coeff;
+    const float rel = c->rel_coeff;
+    const float makeup = c->makeup_gain;
+    float env = c->env_log2;
+
+    // 1. Peak detection + floor to prevent log2(0) -> -inf/NaN
+    float abs_in = fabsf(in) + 1e-12f;
+    float level_log2 = fast_log2f(abs_in);
+
+    // 2. Branchless Attack / Release coefficient selection (compiles to cmov/fsel)
+    float coeff = (level_log2 > env) ? att : rel;
+    env += coeff * (level_log2 - env);
+
+    // 3. Branchless Gain Computer (Hard Knee)
+    float over = fmaxf(0.0f, env - thresh);
+    float gr_log2 = -over * slope;
+
+    // 4. Convert gain reduction back to linear and apply
+    float gain = fast_exp2f(gr_log2) * makeup;
+    float out = in * gain;
+
+    c->env_log2 = env;
+    return out;
+}
+
+void    tCompressorFast_setAllParams             (tCompressorFast* const c, float thresh, float ratio, float makeup, float attack, float release)
+{
+    c->threshold_log2 = thresh; // Threshold in log2 units (dB / 6.0205999f)
+    c->slope = 1.0f - (1.0f / ratio);  //start with ratio of 3        // 1.0f - (1.0f / ratio)
+    c->makeup_gain = makeup;    // Linear makeup gain
+    float attack_sec = attack; //in milliseconds
+    float release_sec = release; //in milliseconds
+    c->att_coeff = (1.0f - expf(-1.0f / (attack_sec * c->sampleRateMS))) ;      // 1.0f - expf(-1.0f / (attack_sec * sample_rate))
+    c->rel_coeff = (1.0f - expf(-1.0f / (release_sec * c->sampleRateMS))) ;     // 1.0f - expf(-1.0f / (release_sec * sample_rate))
+}
+
+void    tCompressorFast_setThresh             (tCompressorFast* const c, float thresh)
+{
+    c->threshold_log2 = thresh * 0.1660964f; // Threshold in log2 units (dB / 6.0205999f)
+}
+
+void    tCompressorFast_setRatio             (tCompressorFast* const c, float ratio)
+{
+    c->slope = 1.0f - (1.0f / ratio);  //start with ratio of 3        // 1.0f - (1.0f / ratio)
+}
+
+void    tCompressorFast_setMakeup             (tCompressorFast* const c,float makeup)
+{
+    c->makeup_gain = makeup;    // Linear makeup gain
+}
+
+void    tCompressorFast_setAttack             (tCompressorFast* const c, float attack)
+{
+    c->att_coeff = (1.0f - expf(-1.0f / (attack * c->sampleRateMS))) ;      // 1.0f - expf(-1.0f / (attack_sec * sample_rate))
+}
+
+void    tCompressorFast_setRelease             (tCompressorFast* const c, float release)
+{
+    c->rel_coeff = (1.0f - expf(-1.0f / (release * c->sampleRateMS))) ;     // 1.0f - expf(-1.0f / (release_sec * sample_rate))
+}
+
+
+void    tCompressorFast_setSampleRate         (tCompressorFast* const comp, float sampleRate)
+{
+    comp->sampleRate = sampleRate;
+    comp->sampleRateMS = sampleRate * 0.001f;
+}
+
 /* Feedback Leveler */
 
 void tFeedbackLeveler_create(tMempool** const mp, tFeedbackLeveler** const fb)

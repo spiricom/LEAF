@@ -92,7 +92,51 @@ extern "C" {
     void    tCompressor_setTables             (tCompressor* const comp, float* atodb, float* dbtoa, float atodbMinIn, float atodbMaxIn, float dbtoaMinIn, float dbtoaMaxIn, int atodbTableSize, int dbtoaTableSize);
     void    tCompressor_setParams             (tCompressor* const comp, float thresh, float ratio, float knee, float makeup, float attack, float release);
     void    tCompressor_setSampleRate         (tCompressor* const comp, float sampleRate);
-    
+
+
+   //==============================================================================
+
+    /*!
+     @defgroup tcompressorFast tCompressorFast
+     @ingroup dynamics
+     @brief Standard compressor with a more efficient implementation.
+     @{
+
+ */
+
+
+
+
+
+    typedef struct tCompressorFast
+    {
+
+        tMempool* mempool;
+        float sampleRate;
+        float sampleRateMS;
+        float threshold_log2; // Threshold in log2 units (dB / 6.0205999f)
+        float slope;          // 1.0f - (1.0f / ratio)
+        float makeup_gain;    // Linear makeup gain
+        float att_coeff;      // 1.0f - expf(-1.0f / (attack_sec * sample_rate))
+        float rel_coeff;      // 1.0f - expf(-1.0f / (release_sec * sample_rate))
+        float env_log2;       // Envelope state in log2 domain (init to -120.0f)
+
+    } tCompressorFast;
+
+    void    tCompressorFast_create               (tMempool** const mempool, tCompressorFast** const);
+    void    tCompressorFast_init                 (LEAF* const leaf, tCompressorFast* const);
+    void    tCompressorFast_free                  (tCompressorFast** const);
+    float  tCompressorFast_tick                  (tCompressorFast* const, float input);
+    void    tCompressorFast_setAllParams             (tCompressorFast* const comp, float thresh, float ratio, float makeup, float attack, float release);
+    void    tCompressorFast_setThresh            (tCompressorFast* const comp, float thresh);
+    void    tCompressorFast_setRatio            (tCompressorFast* const comp, float ratio);
+    void    tCompressorFast_setMakeup            (tCompressorFast* const comp, float makeup);
+    void    tCompressorFast_setAttack            (tCompressorFast* const comp, float attack);
+    void    tCompressorFast_setRelease            (tCompressorFast* const comp, float release);
+    void    tCompressorFast_setSampleRate         (tCompressorFast* const comp, float sampleRate);
+
+
+
     /*!
      @defgroup tfeedbackleveler tFeedbackLeveler
      @ingroup dynamics
