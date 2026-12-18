@@ -361,6 +361,178 @@ void    tCompressorFast_setSampleRate         (tCompressorFast* const comp, floa
     comp->sampleRateMS = sampleRate * 0.001f;
 }
 
+
+/*Compressor Fast*/
+void tCompressorVariMu_create(tMempool** const mp, tCompressorVariMu** const comp)
+{
+    ALLOC_FROM_POOL(tCompressorVariMu, comp, mp);
+}
+
+void tCompressorVariMu_init(LEAF* const leaf, tCompressorVariMu* const c)
+{
+    c->sampleRate = leaf->sampleRate;
+    c->overallScale = 2.0f;
+    c->overallScale /= 44100.0f;
+    c->overallScale *= c->sampleRate;
+    c->invOverallScale = 1.0f / c->overallScale;
+    c->intensity = 0.5f;
+    c->threshold = 1.001f - (1.0f-powf(1.0f-c->intensity,3.0f));
+    c->muMakeupGain = sqrtf(1.0f / c->threshold);
+    c->muMakeupGain = (c->muMakeupGain + sqrtf(c->muMakeupGain))*0.5f;
+    c->muMakeupGain = sqrtf(c->muMakeupGain);
+    c->outGain = sqrtf(c->muMakeupGain);
+    c->releaseUser = 0.5f;
+    c->release = powf((1.15f-c->releaseUser),5.0f)*32768.0f;
+    c->release *= c->invOverallScale;
+    c->fastest = sqrtf(c->release);
+
+    c->coefficient = 0.0f;
+    c->previous = 0.0f;
+
+    c->flip = 0;
+    c->muVary = 1.0f;
+    c->muAttack = 0.0f;
+    c->muSpeedA = 10000.0f;
+    c->muCoefficientA = 1.0f;
+    c->muSpeedB = 10000.0f;
+    c->muCoefficientB = 1.0f;
+    c->muNewSpeed = 0.0f;
+}
+
+void tCompressorVariMu_free (tCompressorVariMu** const comp)
+{
+    tCompressorVariMu* c = *comp;
+    mpool_free((char*)c, c->mempool);
+}
+
+float tCompressorVariMu_tick(tCompressorVariMu* const c, float inputSample)
+{
+    float squaredSample;
+
+	if (fabsf(inputSample)<1.18e-23f) inputSample = 1.18e-17f;
+	double drySample = inputSample;
+
+	if (fabsf(inputSample) > fabsf(c->previous)) squaredSample = c->previous * c->previous;
+	else squaredSample = inputSample * inputSample;
+	c->previous = inputSample;
+	inputSample *= c->muMakeupGain;
+
+	if (c->flip)
+	{
+		if (fabsf(squaredSample) > c->threshold)
+			{
+				c->muVary = c->threshold / fabsf(squaredSample);
+				c->muAttack = sqrtf(fabsf(c->muSpeedA));
+				c->muCoefficientA = c->muCoefficientA * (c->muAttack-1.0f);
+				if (c->muVary < c->threshold)
+					{
+						c->muCoefficientA = c->muCoefficientA + c->threshold;
+					}
+				else
+					{
+						c->muCoefficientA = c->muCoefficientA + c->muVary;
+					}
+				c->muCoefficientA = c->muCoefficientA / c->muAttack;
+			}
+		else
+			{
+				c->muCoefficientA = c->muCoefficientA * ((c->muSpeedA * c->muSpeedA)-1.0f);
+				c->muCoefficientA = c->muCoefficientA + 1.0f;
+				c->muCoefficientA = c->muCoefficientA / (c->muSpeedA * c->muSpeedA);
+			}
+		c->muNewSpeed = c->muSpeedA * (c->muSpeedA-1.0f);
+		c->muNewSpeed = c->muNewSpeed + fabsf(squaredSample*c->release)+c->fastest;
+		c->muSpeedA = c->muNewSpeed / c->muSpeedA;
+	}
+	else
+	{
+		if (fabsf(squaredSample) > c->threshold)
+			{
+				c->muVary = c->threshold / fabsf(squaredSample);
+				c->muAttack = sqrtf(fabsf(c->muSpeedB));
+				c->muCoefficientB = c->muCoefficientB * (c->muAttack-1.0f);
+				if (c->muVary < c->threshold)
+					{
+						c->muCoefficientB = c->muCoefficientB + c->threshold;
+					}
+				else
+					{
+						c->muCoefficientB = c->muCoefficientB + c->muVary;
+					}
+				c->muCoefficientB = c->muCoefficientB / c->muAttack;
+			}
+		else
+			{
+				c->muCoefficientB = c->muCoefficientB * ((c->muSpeedB * c->muSpeedB)-1.0f);
+				c->muCoefficientB = c->muCoefficientB + 1.0f;
+				c->muCoefficientB = c->muCoefficientB / (c->muSpeedB * c->muSpeedB);
+			}
+		c->muNewSpeed = c->muSpeedB * (c->muSpeedB-1.0f);
+		c->muNewSpeed = c->muNewSpeed + fabsf(squaredSample*c->release)+c->fastest;
+		c->muSpeedB = c->muNewSpeed / c->muSpeedB;
+	}
+//got coefficients, adjusted speeds
+
+	if (c->flip)
+	{
+	    c->coefficient = (c->muCoefficientA + powf(c->muCoefficientA,2.0f)) * 0.5f;
+	    inputSample *= c->coefficient;
+	}
+	else
+	{
+		c->coefficient = (c->muCoefficientB + powf(c->muCoefficientB,2.0f)) * 0.5f;
+		inputSample *= c->coefficient;
+	}
+	c->flip = !c->flip;
+
+	return inputSample;
+}
+
+void    tCompressorVariMu_setAllParams             (tCompressorVariMu* const c, float intensity, float speed)
+{
+    c->intensity = intensity;
+    c->threshold = 1.001f - (1.0f-powf(1.0f-c->intensity,3.0f));
+    c->muMakeupGain = sqrtf(1.0f / c->threshold);
+    c->muMakeupGain = (c->muMakeupGain + sqrtf(c->muMakeupGain))*0.5f;
+    c->muMakeupGain = sqrtf(c->muMakeupGain);
+    c->outGain = sqrtf(c->muMakeupGain);
+    c->releaseUser = speed;
+    c->release = powf((1.15f-c->releaseUser),5.0f)*32768.0f;
+    c->release *= c->invOverallScale;
+    c->fastest = sqrtf(c->release);
+}
+
+void    tCompressorVariMu_setIntensity             (tCompressorVariMu* const c, float intensity)
+{
+    c->intensity = intensity;
+    c->threshold = 1.001f - (1.0f-powf(1.0f-c->intensity,3.0f));
+    c->muMakeupGain = sqrtf(1.0f / c->threshold);
+    c->muMakeupGain = (c->muMakeupGain + sqrtf(c->muMakeupGain))*0.5f;
+    c->muMakeupGain = sqrtf(c->muMakeupGain);
+    c->outGain = sqrtf(c->muMakeupGain);
+}
+
+void    tCompressorVariMu_setSpeed             (tCompressorVariMu* const c, float speed)
+{
+    c->releaseUser = speed;
+    c->release = powf((1.15f-c->releaseUser),5.0f)*32768.0f;
+    c->release *= c->invOverallScale;
+    c->fastest = sqrtf(c->release);
+}
+
+
+void    tCompressorVariMu_setSampleRate         (tCompressorVariMu* const c, float sampleRate)
+{
+    c->sampleRate = sampleRate;
+    c->overallScale = 2.0f;
+    c->overallScale /= 44100.0f;
+    c->overallScale *= c->sampleRate;
+    c->invOverallScale = 1.0f / c->overallScale;
+    c->release = powf((1.15f-c->releaseUser),5.0f)*32768.0f;
+    c->release *= c->invOverallScale;
+    c->fastest = sqrtf(c->release);
+}
+
 /* Feedback Leveler */
 
 void tFeedbackLeveler_create(tMempool** const mp, tFeedbackLeveler** const fb)

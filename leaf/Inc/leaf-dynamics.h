@@ -136,6 +136,42 @@ extern "C" {
     void    tCompressorFast_setSampleRate         (tCompressorFast* const comp, float sampleRate);
 
 
+typedef struct tCompressorVariMu
+{
+
+    tMempool* mempool;
+    float sampleRate;
+    float overallScale;
+    float invOverallScale;
+    float threshold;
+    float intensity;
+    float speed;
+    float muMakeupGain;
+    float outGain;
+    float release;
+    float releaseUser;
+    float fastest;
+    float coefficient;
+    float previous;
+    uint32_t flip;
+    float muVary;
+    float muAttack;
+    float muSpeedA;
+    float muCoefficientA;
+    float muSpeedB;
+    float muCoefficientB;
+    float muNewSpeed;
+} tCompressorVariMu;
+
+void    tCompressorVariMu_create               (tMempool** const mempool, tCompressorVariMu** const);
+void    tCompressorVariMu_init                 (LEAF* const leaf, tCompressorVariMu* const);
+void    tCompressorVariMu_free                  (tCompressorVariMu** const);
+float  tCompressorVariMu_tick                  (tCompressorVariMu* const, float input);
+void    tCompressorVariMu_setAllParams             (tCompressorVariMu* const c, float intensity, float speed);
+void    tCompressorVariMu_setIntensity             (tCompressorVariMu* const c, float intensity);
+void    tCompressorVariMu_setSpeed             (tCompressorVariMu* const c, float speed);
+void    tCompressorVariMu_setSampleRate         (tCompressorVariMu* const c, float sampleRate);
+
 
     /*!
      @defgroup tfeedbackleveler tFeedbackLeveler
