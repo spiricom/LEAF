@@ -308,7 +308,8 @@ void    tWavefolder_setGain      (tWavefolder* const wf, float gain);
     {
 
         tMempool* mempool;
-        
+        float sr;
+        float invSrTo48kRatio;
         float srr;
         float mult, div;
         float rnd;
@@ -330,7 +331,7 @@ void    tWavefolder_setGain      (tWavefolder* const wf, float gain);
     void    tCrusher_setQuality       (tCrusher* const, float val);
     void    tCrusher_setRound         (tCrusher* const, float rnd);
     void    tCrusher_setSamplingRatio (tCrusher* const, float ratio);
-    
+    void    tCrusher_setSampleRate (tCrusher* const c, float sr);
     //==============================================================================
 
 typedef struct tTubeDistortion
@@ -391,6 +392,48 @@ void tTubeDistortion2_setInputGain(tTubeDistortion2* const c, float gain);
 void tTubeDistortion2_setTube(tTubeDistortion2* const c, float tube);
 void tTubeDistortion2_setWet(tTubeDistortion2* const c, float wet);
 void tTubeDistortion2_setSampleRate(tTubeDistortion2* const c, float sr);
+
+//==============================================================================
+
+typedef struct tMackieEQ
+{
+
+    tMempool* mempool;
+    float overallScale;
+    float inTrim;
+    float fpd;
+    float gainHigh;
+    float outHigh;
+    float gainBass;
+    float outBass;
+    float iirAmountA;
+    float iirAmountB;
+    float iirBassMid;
+    float iirMidHigh;
+    float iirSampleA;
+    float iirSampleB;
+    float iirSampleC;
+    float iirSampleD;
+    float iirSampleE;
+    float iirSampleF;
+    float biquadA[11];
+    float biquadB[11];
+    float biquadC[11];
+    float biquadD[11];
+    float outputGain;
+
+} tMackieEQ;
+
+void    tMackieEQ_create               (tMempool** const mempool, tMackieEQ** const);
+void    tMackieEQ_init                 (LEAF* const leaf, tMackieEQ* const);
+void    tMackieEQ_free             (tMackieEQ** const);
+float  tMackieEQ_tick             (tMackieEQ* const, float input);
+void tMackieEQ_setOutputGain(tMackieEQ* const c, float gain);
+void tMackieEQ_setInputGain(tMackieEQ* const c, float gain);
+void tMackieEQ_setHigh(tMackieEQ* const c, float high);
+void tMackieEQ_setLow(tMackieEQ* const c, float low);
+void tMackieEQ_setSampleRate(tMackieEQ* const c, float sr);
+
 
 #ifdef __cplusplus
 }

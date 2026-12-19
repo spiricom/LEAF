@@ -47,7 +47,7 @@ void tSampleReducer_create(tMempool** const mp, tSampleReducer** const sr)
 void tSampleReducer_init(LEAF* const leaf, tSampleReducer* const s)
 {
 
-s->invRatio = 1.0f;
+    s->invRatio = 1.0f;
     s->hold = 0.0f;
     s->count = 0;
 
@@ -726,14 +726,15 @@ void tCrusher_create(tMempool** const mp, tCrusher** const cr)
 
 void tCrusher_init(LEAF* const leaf, tCrusher* const c)
 {
-
-c->op = 4;
+    c->sr = leaf->sampleRate;
+    c->invSrTo48kRatio = 48000.0f / c->sr;
+    c->op = 4;
+    c->mult = SCALAR;
     c->div = 1.0f / SCALAR;
     c->rnd = 0.25f;
     c->srr = 0.25f;
     tSampleReducer_init(leaf,&c->sReducer);
     c->gain = (c->div / SCALAR) * 0.7f + 0.3f;
-
 }
 
 void tCrusher_free (tCrusher** const cr)
@@ -747,7 +748,7 @@ float tCrusher_tick (tCrusher* const c, float input)
 {
     float sample = input;
     
-    sample *= SCALAR; // SCALAR is 5000 by default
+    sample *= c->mult;
     
     sample = (int32_t) sample;
     
@@ -773,11 +774,11 @@ void    tCrusher_setOperation (tCrusher* const c, float op)
 // 0.0 - 1.0
 void    tCrusher_setQuality (tCrusher* const c, float val)
 {
-    val = LEAF_clip(0.0f, val, 1.0f);
+    val = LEAF_clip(0.f, val, 1.0f - INV_SCALAR);
+    c->mult = ((val + INV_SCALAR) * SCALAR);
+    c->div = 1.0f / ((val + INV_SCALAR) * SCALAR);
     
-    c->div = 0.01f + val * SCALAR;
-    
-    c->gain = (c->div * INV_SCALAR) * 0.7f + 0.3f;
+    //c->gain = (c->div * INV_SCALAR) * 0.7f + 0.3f;
 }
 
 // what decimal to round to
@@ -789,7 +790,15 @@ void    tCrusher_setRound (tCrusher* const c, float rnd)
 void    tCrusher_setSamplingRatio (tCrusher* const c, float ratio)
 {
     c->srr = ratio;
-    tSampleReducer_setRatio(&c->sReducer, ratio);
+
+    tSampleReducer_setRatio(&c->sReducer, ratio * c->invSrTo48kRatio);
+}
+
+void    tCrusher_setSampleRate (tCrusher* const c, float sr)
+{
+    c->sr = sr;
+    c->invSrTo48kRatio = 48000.0f / c->sr;
+    tSampleReducer_setRatio(&c->sReducer, c->srr * c->invSrTo48kRatio);
 }
 
 
@@ -1053,4 +1062,237 @@ void tTubeDistortion2_setSampleRate(tTubeDistortion2* const c, float sr)
 {
     c->overallScale = 0.00002268f;
     c->overallScale *= sr;
+}
+
+//============================================================================================================
+// MackieEQ - from AirWindows MackEQ plugin. Thanks Chris for all your awesome plugins - you are a hero!
+//============================================================================================================
+
+
+void tMackieEQ_create(tMempool** const mp, tMackieEQ** const cr)
+{
+    ALLOC_FROM_POOL(tMackieEQ, cr, mp);
+}
+
+void tMackieEQ_init(LEAF* const leaf, tMackieEQ* const c)
+{
+    c->iirSampleA = 0.0f;
+    c->iirSampleB = 0.0f;
+    c->iirSampleC = 0.0f;
+    c->iirSampleD = 0.0f;
+    c->iirSampleE = 0.0f;
+    c->iirSampleF = 0.0f;
+    for (int x = 0; x < 11; x++)
+    {
+        c->biquadA[x] = 0.0f; c->biquadB[x] = 0.0f; c->biquadC[x] = 0.0f; c->biquadD[x] = 0.0f;
+    }
+
+    c->outputGain = 1.0f;
+    c->overallScale = 0.00002268f;
+    c->overallScale *= leaf->sampleRate;
+    c->inTrim = 1.0f;
+
+
+    c->iirAmountA = 0.001860867f/c->overallScale;
+    c->iirAmountB = 0.000287496f/c->overallScale;
+    c->iirBassMid = 0.159f/c->overallScale;
+    c->iirMidHigh = 0.236f/c->overallScale;
+
+    c->biquadD[0] = c->biquadC[0] = c->biquadB[0] = c->biquadA[0] = 19160.0f / leaf->sampleRate;
+    c->biquadA[1] = 0.431684981684982f;
+    c->biquadB[1] = 1.1582298f;
+    c->biquadC[1] = 0.657027382751269f;
+    c->biquadD[1] = 1.076210852946577f;
+
+    float K = tanf(M_PI * c->biquadA[0]); //lowpass
+    float norm = 1.0f / (1.0f + K / c->biquadA[1] + K * K);
+    c->biquadA[2] = K * K * norm;
+    c->biquadA[3] = 2.0f * c->biquadA[2];
+    c->biquadA[4] = c->biquadA[2];
+    c->biquadA[5] = 2.0f * (K * K - 1.0f) * norm;
+    c->biquadA[6] = (1.0f - K / c->biquadA[1] + K * K) * norm;
+
+    K = tanf(M_PI * c->biquadB[0]);
+    norm = 1.0f / (1.0f + K / c->biquadB[1] + K * K);
+    c->biquadB[2] = K * K * norm;
+    c->biquadB[3] = 2.0f * c->biquadB[2];
+    c->biquadB[4] = c->biquadB[2];
+    c->biquadB[5] = 2.0f * (K * K - 1.0) * norm;
+    c->biquadB[6] = (1.0f - K / c->biquadB[1] + K * K) * norm;
+
+    K = tanf(M_PI * c->biquadC[0]);
+    norm = 1.0f / (1.0f + K / c->biquadC[1] + K * K);
+    c->biquadC[2] = K * K * norm;
+    c->biquadC[3] = 2.0f * c->biquadC[2];
+    c->biquadC[4] = c->biquadC[2];
+    c->biquadC[5] = 2.0f * (K * K - 1.0f) * norm;
+    c->biquadC[6] = (1.0f - K / c->biquadC[1] + K * K) * norm;
+
+    K = tanf(M_PI * c->biquadD[0]);
+    norm = 1.0f / (1.0f + K / c->biquadD[1] + K * K);
+    c->biquadD[2] = K * K * norm;
+    c->biquadD[3] = 2.0f * c->biquadD[2];
+    c->biquadD[4] = c->biquadD[2];
+    c->biquadD[5] = 2.0f * (K * K - 1.0f) * norm;
+    c->biquadD[6] = (1.0f - K / c->biquadD[1] + K * K) * norm;
+    c->fpd = 1.0f; while (c->fpd < 16386.0f) c->fpd =rand()*UINT32_MAX;
+}
+
+void tMackieEQ_free (tMackieEQ** const cr)
+{
+    tMackieEQ* c = *cr;
+    mpool_free((char*)c, c->mempool);
+}
+
+float tMackieEQ_tick (tMackieEQ* const c, float input)
+{
+    float inputSample = input;
+
+    //if (fabsf(inputSample)<1.18e-23f) inputSample = c->fpd * 1.18e-17f; //anti denorms?
+
+    if (fabsf(c->iirSampleA)<1.18e-37f) c->iirSampleA = 0.0f;
+		c->iirSampleA = (c->iirSampleA * (1.0f - c->iirAmountA)) + (inputSample * c->iirAmountA);
+		inputSample -= c->iirSampleA;
+
+		if (c->inTrim != 1.0f) inputSample *= c->inTrim;
+
+		//begin Mackity input stage
+		float outSample = c->biquadA[2]*inputSample+c->biquadA[3]*c->biquadA[7]+c->biquadA[4]*c->biquadA[8]-c->biquadA[5]*c->biquadA[9]-c->biquadA[6]*c->biquadA[10];
+		c->biquadA[8] = c->biquadA[7]; c->biquadA[7] = inputSample; inputSample = outSample; c->biquadA[10] = c->biquadA[9]; c->biquadA[9] = inputSample; //DF1
+
+		if (inputSample > 1.0f) inputSample = 1.0f;
+		if (inputSample < -1.0f) inputSample = -1.0f;
+		inputSample -= powf(inputSample,5.0f)*0.1768f;
+
+		outSample = c->biquadB[2]*inputSample+c->biquadB[3]*c->biquadB[7]+c->biquadB[4]*c->biquadB[8]-c->biquadB[5]*c->biquadB[9]-c->biquadB[6]*c->biquadB[10];
+		c->biquadB[8] = c->biquadB[7]; c->biquadB[7] = inputSample; inputSample = outSample; c->biquadB[10] = c->biquadB[9]; c->biquadB[9] = inputSample; //DF1
+
+		if (fabsf(c->iirSampleB)<1.18e-37f) c->iirSampleB = 0.0f;
+		c->iirSampleB = (c->iirSampleB * (1.0f - c->iirAmountB)) + (inputSample * c->iirAmountB);
+		inputSample -= c->iirSampleB;
+		//end Mackity input stage
+
+		//begin EQ section
+		if (fabsf(c->iirSampleC)<1.18e-37f) c->iirSampleC = 0.0f;
+		c->iirSampleC = (c->iirSampleC * (1.0f - c->iirBassMid)) + (inputSample * c->iirBassMid);
+
+		float bassSample = c->iirSampleC;
+		float midSample = inputSample - bassSample;
+
+		if (c->gainBass != 1.0f) bassSample *= c->gainBass;
+		if (bassSample > 1.0f) bassSample = 1.0f;
+		if (bassSample < -1.0f) bassSample = -1.0f;
+		bassSample -= (bassSample*bassSample*bassSample*bassSample*bassSample)*0.1768f;
+
+		if (fabsf(c->iirSampleD)<1.18e-37f) c->iirSampleD = 0.0f;
+		c->iirSampleD = (c->iirSampleD * (1.0f - c->iirBassMid)) + (bassSample * c->iirBassMid);
+		bassSample = c->iirSampleD;
+		//we've taken the bass sample, made the mids from it, distorted it
+		//and hit it with another pole of darkening.
+		//mid sample is still normal from undistorted bass
+
+		if (fabsf(c->iirSampleE)<1.18e-37f) c->iirSampleE = 0.0f;
+		c->iirSampleE = (c->iirSampleE * (1.0f - c->iirMidHigh)) + (midSample * c->iirMidHigh);
+		float highSample = midSample - c->iirSampleE;
+		midSample = c->iirSampleE;
+		//here is where we make the high sample out of the mid, and take highs
+		//away from the mid.
+
+		if (fabsf(c->iirSampleF)<1.18e-37f) c->iirSampleF = 0.0f;
+		c->iirSampleF = (c->iirSampleF * (1.0f - c->iirMidHigh)) + (highSample * c->iirMidHigh);
+		highSample -= c->iirSampleF;
+
+		if (c->gainHigh != 1.0f) highSample *= c->gainHigh;
+		if (highSample > 1.0f) highSample = 1.0f;
+		if (highSample < -1.0f) highSample = -1.0f;
+		highSample -= (highSample*highSample*highSample*highSample*highSample)*0.1768f;
+		//highpassing HighSample another stage, before distorting it
+
+		inputSample = ((bassSample*c->outBass) + midSample + (highSample*c->outHigh))*4.0f;
+		//end EQ section
+
+		outSample = c->biquadC[2]*inputSample+c->biquadC[3]*c->biquadC[7]+c->biquadC[4]*c->biquadC[8]-c->biquadC[5]*c->biquadC[9]-c->biquadC[6]*c->biquadC[10];
+		c->biquadC[8] = c->biquadC[7]; c->biquadC[7] = inputSample; inputSample = outSample; c->biquadC[10] = c->biquadC[9]; c->biquadC[9] = inputSample; //DF1
+
+		if (inputSample > 1.0f) inputSample = 1.0f;
+		if (inputSample < -1.0f) inputSample = -1.0f;
+		inputSample -= (inputSample*inputSample*inputSample*inputSample*inputSample)*0.1768f;
+
+		outSample = c->biquadD[2]*inputSample+c->biquadD[3]*c->biquadD[7]+c->biquadD[4]*c->biquadD[8]-c->biquadD[5]*c->biquadD[9]-c->biquadD[6]*c->biquadD[10];
+		c->biquadD[8] = c->biquadD[7]; c->biquadD[7] = inputSample; inputSample = outSample; c->biquadD[10] = c->biquadD[9]; c->biquadD[9] = inputSample; //DF1
+
+	return outSample * c->outputGain;
+}
+
+void tMackieEQ_setOutputGain(tMackieEQ* const c, float gain)
+{
+    c->outputGain = gain;
+}
+
+void tMackieEQ_setInputGain(tMackieEQ* const c, float gain)
+{
+    c->inTrim = gain * 10.0f;
+    c->inTrim *= c->inTrim;
+}
+
+void tMackieEQ_setHigh(tMackieEQ* const c, float high)
+{
+    c->gainHigh = high * high * 4.0f;
+    c->outHigh = sqrtf(high);
+}
+
+void tMackieEQ_setLow(tMackieEQ* const c, float low)
+{
+    c->gainBass = low * low * 4.0f;
+    c->outBass = sqrtf(low);
+}
+
+
+void tMackieEQ_setSampleRate(tMackieEQ* const c, float sr)
+{
+    c->overallScale = 0.00002268f;
+    c->overallScale *= sr;
+
+    c->iirAmountA = 0.001860867f/c->overallScale;
+    c->iirAmountB = 0.000287496f/c->overallScale;
+    c->iirBassMid = 0.159f/c->overallScale;
+    c->iirMidHigh = 0.236f/c->overallScale;
+
+    c->biquadD[0] = c->biquadC[0] = c->biquadB[0] = c->biquadA[0] = 19160.0f / sr;
+    c->biquadA[1] = 0.431684981684982f;
+    c->biquadB[1] = 1.1582298f;
+    c->biquadC[1] = 0.657027382751269f;
+    c->biquadD[1] = 1.076210852946577f;
+
+    float K = tanf(M_PI * c->biquadA[0]); //lowpass
+    float norm = 1.0f / (1.0f + K / c->biquadA[1] + K * K);
+    c->biquadA[2] = K * K * norm;
+    c->biquadA[3] = 2.0f * c->biquadA[2];
+    c->biquadA[4] = c->biquadA[2];
+    c->biquadA[5] = 2.0f * (K * K - 1.0f) * norm;
+    c->biquadA[6] = (1.0f - K / c->biquadA[1] + K * K) * norm;
+
+    K = tanf(M_PI * c->biquadB[0]);
+    norm = 1.0f / (1.0f + K / c->biquadB[1] + K * K);
+    c->biquadB[2] = K * K * norm;
+    c->biquadB[3] = 2.0f * c->biquadB[2];
+    c->biquadB[4] = c->biquadB[2];
+    c->biquadB[5] = 2.0f * (K * K - 1.0) * norm;
+    c->biquadB[6] = (1.0f - K / c->biquadB[1] + K * K) * norm;
+
+    K = tanf(M_PI * c->biquadC[0]);
+    norm = 1.0f / (1.0f + K / c->biquadC[1] + K * K);
+    c->biquadC[2] = K * K * norm;
+    c->biquadC[3] = 2.0f * c->biquadC[2];
+    c->biquadC[4] = c->biquadC[2];
+    c->biquadC[5] = 2.0f * (K * K - 1.0f) * norm;
+    c->biquadC[6] = (1.0f - K / c->biquadC[1] + K * K) * norm;
+
+    K = tanf(M_PI * c->biquadD[0]);
+    norm = 1.0f / (1.0f + K / c->biquadD[1] + K * K);
+    c->biquadD[2] = K * K * norm;
+    c->biquadD[3] = 2.0f * c->biquadD[2];
+    c->biquadD[4] = c->biquadD[2];
+    c->biquadD[5] = 2.0f * (K * K - 1.0f) * norm;
+    c->biquadD[6] = (1.0f - K / c->biquadD[1] + K * K) * norm;
 }
