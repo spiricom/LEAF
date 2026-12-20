@@ -42,10 +42,6 @@ void LEAF_init(LEAF* const leaf, float sr, char* memory, size_t memorysize)
 
     leaf->freeCount = 0;
     leaf->uuid = 0;
-    leaf->lfoRateTable = NULL;
-    leaf->envTimeTable = NULL;
-    leaf->resTable = NULL;
-
 }
 
 void LEAF_setSampleRate(LEAF* const leaf, float sampleRate)

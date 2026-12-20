@@ -46,21 +46,6 @@ extern "C" {
         unsigned int allocCount; //!< A count of LEAF memory allocations.
         unsigned int freeCount; //!< A count of LEAF memory frees.
         unsigned int uuid;
-        tLookupTable* lfoRateTable;
-        tLookupTable* mtofTable;
-        tLookupTable* ftomTable;
-        tLookupTable* envTimeTable;
-        tLookupTable* resTable;
-        tLookupTable* glideTimeTable;
-        tLookupTable* gainAmpTable;
-        tLookupTable* decayExpBuffer;
-        tLookupTable* filtFreqTable;
-        tLookupTable* delayTimeTable;
-        tLookupTable* WCShaperTable;
-        tLookupTable* WCShaperTableO;
-        tLookupTable* WCShaperTableE;
-
-
 
         ///@}
     };

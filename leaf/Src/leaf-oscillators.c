@@ -1578,6 +1578,7 @@ void tMBPulse_setBufferOffset(tMBPulse* const c, uint32_t offset)
 void tMBPulse_setSyncMode(tMBPulse* const c, int hardOrSoft)
 {
     c->softsync = hardOrSoft > 0 ? 1 : 0;
+    if (c->softsync == 0) c->syncdir = 1.0f;
 }
 
 void tMBPulse_setSampleRate(tMBPulse* const c, float sr)
@@ -1923,6 +1924,7 @@ void tMBTriangle_setPhase(tMBTriangle* const c, float phase)
 void tMBTriangle_setSyncMode(tMBTriangle* const c, int hardOrSoft)
 {
     c->softsync = hardOrSoft > 0 ? 1 : 0;
+    if (c->softsync == 0) c->syncdir = 1.0f;
 }
 
 //useful if you have several oscillators so the buffer refill is not synchronized
@@ -2324,6 +2326,7 @@ void tMBSineTri_setShape(tMBSineTri* const c, float shape)
 void tMBSineTri_setSyncMode(tMBSineTri* const c, int hardOrSoft)
 {
     c->softsync = hardOrSoft > 0 ? 1 : 0;
+    if (c->softsync == 0) c->syncdir = 1.0f;
 }
 
 //useful if you have several oscillators so the buffer refill is not synchronized
@@ -2529,6 +2532,7 @@ void tMBSaw_setPhase(tMBSaw* const c, float phase)
 void tMBSaw_setSyncMode(tMBSaw* const c, int hardOrSoft)
 {
     c->softsync = hardOrSoft > 0 ? 1 : 0;
+    if (c->softsync == 0) c->syncdir = 1.0f;
 }
 
 //useful if you have several oscillators so the buffer refill is not synchronized
@@ -2912,6 +2916,7 @@ void tMBSawPulse_setShape(tMBSawPulse* const c, float shape)
 void tMBSawPulse_setSyncMode(tMBSawPulse* const c, int hardOrSoft)
 {
     c->softsync = hardOrSoft > 0 ? 1 : 0;
+    if (c->softsync == 0) c->syncdir = 1.0f;
 }
 
 //useful if you have several oscillators so the buffer refill is not synchronized
