@@ -810,6 +810,10 @@ void tSimplePoly_setNumVoices(tSimplePoly* const poly, uint8_t numVoices)
     tSimplePoly_allNotesOff(poly);
 }
 
+void tSimplePoly_setRecoverStolen(tSimplePoly* const poly, uint8_t recoverStolen)
+{
+    poly->recover_stolen = recoverStolen;
+}
 
 int tSimplePoly_getNumVoices(tSimplePoly* const poly)
 {

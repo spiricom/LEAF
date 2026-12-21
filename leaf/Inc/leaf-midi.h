@@ -404,6 +404,7 @@ extern "C" {
     void    tSimplePoly_deactivateVoice         (tSimplePoly* const polyh, uint8_t voice);
     int     tSimplePoly_markPendingNoteOff      (tSimplePoly* const polyh, uint8_t note);
     int     tSimplePoly_findVoiceAssignedToNote (tSimplePoly* const polyh, uint8_t note);
+    void 	tSimplePoly_setRecoverStolen		(tSimplePoly* const poly, uint8_t recoverStolen);
     void    tSimplePoly_setNumVoices            (tSimplePoly* const poly, uint8_t numVoices);
     int     tSimplePoly_getNumVoices            (tSimplePoly* const poly);
     int     tSimplePoly_getNumActiveVoices      (tSimplePoly* const poly);
