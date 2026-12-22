@@ -720,8 +720,9 @@ typedef struct tPBSawSquare
         float rateMs;
         float energy;
 
-        int counter;
-        int buffSize;
+        uint32_t counter;
+        uint32_t buffSize;
+        float invBuffSize;
         float x1;
         float x2;
         float m1;

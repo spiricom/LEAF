@@ -980,7 +980,8 @@ void tPerlinNoise_init(LEAF* const leaf, tPerlinNoise* const n, float rate, floa
     n->energy = energy;
     n->sr = leaf->sampleRate;
     n->invSr = leaf->invSampleRate;
-    n->buffSize = rate * 0.001f * n->sr;
+    n->buffSize = (uint32_t)(rate * 0.001f * n->sr);
+    n->invBuffSize = 1.f / (float)n->buffSize;
     n->interper = LEAF_interpolate_hermite;
     n->rand = leaf->random;
     n->x1 = 0.f;
@@ -1002,7 +1003,7 @@ float   tPerlinNoise_tick(tPerlinNoise* const n)
 {
     if (n->counter < n->buffSize)
     {
-        n->currX = n->interper((n->x2) - 2.f*(n->m1), (n->x1), (n->x2), -2.f*(n->m2) - (n->x1), (n->counter)/(float)n->buffSize);
+        n->currX = n->interper((n->x2) - 2.f*(n->m1), (n->x1), (n->x2), -2.f*(n->m2) - (n->x1), (float)(n->counter) * n->invBuffSize);
     } else
     {
         n->counter = 0;
@@ -1010,7 +1011,7 @@ float   tPerlinNoise_tick(tPerlinNoise* const n)
         n->m1 = n->m2;
         n->x2 = ((n->rand() * 2.0f) - 1.0f) * n->energy;
         n->m2 = ((n->rand() * 2.0f) - 1.0f) * n->energy*2.f;
-        n->currX = n->interper((n->x2) - 2.f*(n->m1), (n->x1), (n->x2), -2.f*(n->m2) - (n->x1), n->counter/(float)n->buffSize);
+        n->currX = n->interper((n->x2) - 2.f*(n->m1), (n->x1), (n->x2), -2.f*(n->m2) - (n->x1), (float)(n->counter) * n->invBuffSize);
     }
     n->counter++;
     return n->currX;
@@ -1020,12 +1021,13 @@ float   tPerlinNoise_tick(tPerlinNoise* const n)
 void    tPerlinNoise_setRate(tPerlinNoise* const n, float rate)
 {
     n->rateMs = rate;
-    n->buffSize = rate * 0.001f * n->sr;
+    n->buffSize = (uint32_t)(rate * 0.001f * n->sr);
+    n->invBuffSize = 1.f / (float)n->buffSize;
     //n->m1 = 3.f*(-0.5f*(n->x2) - 2.f*(n->m1)+1.5f*(n->x1)-1.5f*(n->x2)+0.5f*(-2.f*(n->m2) - (n->x1)))*(n->counter/(float)n->buffSize)*(n->counter/(float)n->buffSize) + 2.f*((n->x2) - 2.f*(n->m1)-2.5f*(n->x1)+2.f*(n->x2)-0.5f*(-2.f*(n->m2) - (n->x1)))*(n->counter/(float)n->buffSize) + -0.5f*((n->x2) - 2.f*(n->m1)) + 0.5f*(n->x2);
     n->m1 = 0.f;
     n->x1 = n->currX;
     n->x2 = ((n->rand() * 2.0f) - 1.0f) * n->energy;
-    n->m2 = ((n->rand() * 2.0f) - 1.0f) * n->energy*2.f;
+    n->m2 = ((n->rand() * 2.0f) - 1.0f) * n->energy * 2.f;
     n->counter = 0;
 }
 
@@ -1035,13 +1037,13 @@ void    tPerlinNoise_setEnergy(tPerlinNoise* const n, float energy)
     n->m1 = 0.f;
     n->x1 = n->currX;
     n->x2 = ((n->rand() * 2.0f) - 1.0f) * n->energy;
-    n->m2 = ((n->rand() * 2.0f) - 1.0f) * n->energy*2.f;
+    n->m2 = ((n->rand() * 2.0f) - 1.0f) * n->energy * 2.f;
     n->counter = 0;
 }
 
 void    tPerlinNoise_setSampleRate(tPerlinNoise* const n, float sr)
 {
-    n->invSr = 1.f/sr;
+    n->invSr = 1.f / sr;
     tPerlinNoise_setRate(n, n->rateMs);
 }
 
